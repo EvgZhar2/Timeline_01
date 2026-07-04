@@ -4,7 +4,7 @@ import {
   timelineCreateSchema,
   timelineUpdateSchema,
 } from "@timeline/shared";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { timelineTable } from "../db/schema.js";
 import * as svc from "../services/timelinesService.js";
@@ -16,6 +16,10 @@ export const timelinesRouter = Router();
 timelinesRouter.get("/", authenticate, async (req, res, next) => {
   try {
     const allowedIds = await getAllowedDataAreaIds(req.user!.userId, "canRead");
+    if (allowedIds.length === 0) {
+      res.json([]);
+      return;
+    }
     res.json(await svc.listTimelines(req.user!.userId, allowedIds));
   } catch (e) {
     next(e);
@@ -45,7 +49,7 @@ timelinesRouter.put("/:id", authenticate, async (req, res, next) => {
       res.status(404).json({ error: "Шкала не найдена" });
       return;
     }
-    if (existing.dataAreaId && !(await checkPermission(req.user!.userId, existing.dataAreaId, "canUpdate"))) {
+    if (!(await checkPermission(req.user!.userId, existing.dataAreaId, "canUpdate"))) {
       res.status(403).json({ error: "Нет права на редактирование" });
       return;
     }
@@ -68,7 +72,7 @@ timelinesRouter.delete("/:id", authenticate, async (req, res, next) => {
       res.status(404).json({ error: "Шкала не найдена" });
       return;
     }
-    if (existing.dataAreaId && !(await checkPermission(req.user!.userId, existing.dataAreaId, "canDelete"))) {
+    if (!(await checkPermission(req.user!.userId, existing.dataAreaId, "canDelete"))) {
       res.status(403).json({ error: "Нет права на удаление" });
       return;
     }
@@ -91,7 +95,7 @@ timelinesRouter.patch("/:id/visibility", authenticate, async (req, res, next) =>
       res.status(404).json({ error: "Шкала не найдена" });
       return;
     }
-    if (existing.dataAreaId && !(await checkPermission(req.user!.userId, existing.dataAreaId, "canRead"))) {
+    if (!(await checkPermission(req.user!.userId, existing.dataAreaId, "canRead"))) {
       res.status(403).json({ error: "Нет доступа к шкале" });
       return;
     }
@@ -106,7 +110,21 @@ timelinesRouter.patch("/:id/visibility", authenticate, async (req, res, next) =>
 timelinesRouter.post("/reorder", authenticate, async (req, res, next) => {
   try {
     const { orderedIds } = reorderTimelinesSchema.parse(req.body);
-    await svc.reorderTimelines(orderedIds);
+
+    const allowedUpdateIds = await getAllowedDataAreaIds(req.user!.userId, "canUpdate");
+    const timelines = await db
+      .select({ id: timelineTable.id, dataAreaId: timelineTable.dataAreaId })
+      .from(timelineTable)
+      .where(inArray(timelineTable.id, orderedIds));
+    const allowedTimelineIds = timelines
+      .filter((t) => allowedUpdateIds.includes(t.dataAreaId))
+      .map((t) => t.id);
+    if (allowedTimelineIds.length !== orderedIds.length) {
+      res.status(403).json({ error: "Нет прав на изменение порядка некоторых шкал" });
+      return;
+    }
+
+    await svc.reorderTimelines(allowedTimelineIds);
     const allowedIds = await getAllowedDataAreaIds(req.user!.userId, "canRead");
     res.json(await svc.listTimelines(req.user!.userId, allowedIds));
   } catch (e) {

@@ -3,29 +3,29 @@ import { eventTable, eventTimelineLink, tagTable, tagEventLink, timelineTable } 
 import { and, eq } from "drizzle-orm";
 
 // ── helpers ──
-async function ensureTimeline(name: string, description: string | null, sortIndex: number, iconUrl?: string) {
+async function ensureTimeline(name: string, description: string | null, sortIndex: number, iconUrl?: string, dataAreaId = 1) {
   const existing = await db.select().from(timelineTable).where(eq(timelineTable.name, name)).limit(1);
   if (existing.length > 0) return existing[0];
-  const [row] = await db.insert(timelineTable).values({ name, description, sortIndex, iconUrl }).returning();
+  const [row] = await db.insert(timelineTable).values({ name, description, sortIndex, iconUrl, dataAreaId }).returning();
   console.log(`  + timeline: ${name}`);
   return row;
 }
 
-async function ensureTag(name: string, color: number) {
+async function ensureTag(name: string, color: number, dataAreaId = 1) {
   const existing = await db.select().from(tagTable).where(eq(tagTable.name, name)).limit(1);
   if (existing.length > 0) return existing[0];
-  const [row] = await db.insert(tagTable).values({ name, color }).returning();
+  const [row] = await db.insert(tagTable).values({ name, color, dataAreaId }).returning();
   console.log(`  + tag: ${name}`);
   return row;
 }
 
-async function ensureEvent(name: string, startDate: string, endDate: string, notes: string | null) {
+async function ensureEvent(name: string, startDate: string, endDate: string, notes: string | null, dataAreaId = 1) {
   const existing = await db.select().from(eventTable).where(eq(eventTable.name, name)).limit(1);
   if (existing.length > 0) {
     console.log(`  ~ skip: ${name}`);
     return existing[0];
   }
-  const [row] = await db.insert(eventTable).values({ name, startDate, endDate, notes }).returning();
+  const [row] = await db.insert(eventTable).values({ name, startDate, endDate, notes, dataAreaId }).returning();
   console.log(`  + event: ${name}`);
   return row;
 }

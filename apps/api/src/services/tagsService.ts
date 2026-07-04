@@ -17,7 +17,10 @@ function toDto(row: typeof tagTable.$inferSelect): TagDto {
 export async function listTags(q?: string, allowedDataAreaIds?: number[]): Promise<TagDto[]> {
   const conditions: SQL[] = [];
   if (q) conditions.push(ilike(tagTable.name, `%${q}%`));
-  if (allowedDataAreaIds && allowedDataAreaIds.length > 0) conditions.push(inArray(tagTable.dataAreaId, allowedDataAreaIds));
+  if (allowedDataAreaIds !== undefined) {
+    if (allowedDataAreaIds.length === 0) return [];
+    conditions.push(inArray(tagTable.dataAreaId, allowedDataAreaIds));
+  }
 
   const rows = conditions.length > 0
     ? await db.select().from(tagTable).where(and(...conditions)).orderBy(tagTable.name)
@@ -25,7 +28,7 @@ export async function listTags(q?: string, allowedDataAreaIds?: number[]): Promi
   return rows.map(toDto);
 }
 
-export async function createTag(name: string, color: number, dataAreaId?: number | null, previewUrl?: string): Promise<TagDto> {
+export async function createTag(name: string, color: number, dataAreaId: number, previewUrl?: string): Promise<TagDto> {
   const [row] = await db.insert(tagTable).values({ name, color, dataAreaId, previewUrl }).returning();
   return toDto(row);
 }
@@ -46,7 +49,9 @@ export async function deleteTag(id: number): Promise<void> {
   await db.delete(tagTable).where(eq(tagTable.id, id));
 }
 
-export async function getRecentTags(): Promise<TagDto[]> {
+export async function getRecentTags(allowedDataAreaIds: number[]): Promise<TagDto[]> {
+  if (allowedDataAreaIds.length === 0) return [];
+
   const rows = await db
     .select({
       id: tagTable.id,
@@ -59,6 +64,7 @@ export async function getRecentTags(): Promise<TagDto[]> {
     })
     .from(tagEventLink)
     .innerJoin(tagTable, eq(tagEventLink.tagId, tagTable.id))
+    .where(inArray(tagEventLink.dataAreaId, allowedDataAreaIds))
     .groupBy(tagTable.id)
     .orderBy(desc(sql`"lastUsed"`))
     .limit(12);

@@ -4,16 +4,13 @@ import { db } from "../db/index.js";
 import { eventTimelineLink, timelineTable, userPreferences } from "../db/schema.js";
 
 export async function listTimelines(userId: number, allowedDataAreaIds: number[]): Promise<TimelineDto[]> {
-  const timelines = allowedDataAreaIds.length > 0
-    ? await db
-        .select()
-        .from(timelineTable)
-        .where(inArray(timelineTable.dataAreaId, allowedDataAreaIds))
-        .orderBy(asc(timelineTable.sortIndex), asc(timelineTable.id))
-    : await db
-        .select()
-        .from(timelineTable)
-        .orderBy(asc(timelineTable.sortIndex), asc(timelineTable.id));
+  if (allowedDataAreaIds.length === 0) return [];
+
+  const timelines = await db
+    .select()
+    .from(timelineTable)
+    .where(inArray(timelineTable.dataAreaId, allowedDataAreaIds))
+    .orderBy(asc(timelineTable.sortIndex), asc(timelineTable.id));
 
   const prefs = await db
     .select()
@@ -34,7 +31,7 @@ export async function listTimelines(userId: number, allowedDataAreaIds: number[]
   }));
 }
 
-export async function createTimeline(name: string, userId: number, description?: string, dataAreaId?: number | null): Promise<TimelineDto> {
+export async function createTimeline(name: string, userId: number, description: string | undefined, dataAreaId: number): Promise<TimelineDto> {
   const [maxRow] = await db
     .select({ m: sql<number>`coalesce(max(${timelineTable.sortIndex}), -1)` })
     .from(timelineTable);

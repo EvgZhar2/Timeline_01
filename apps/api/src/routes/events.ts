@@ -17,6 +17,10 @@ eventsRouter.get("/", authenticate, async (req, res, next) => {
       ? Number(req.query.timelineId)
       : undefined;
     const allowedIds = await getAllowedDataAreaIds(req.user!.userId, "canRead");
+    if (allowedIds.length === 0) {
+      res.json([]);
+      return;
+    }
     res.json(await svc.listEvents(timelineId, allowedIds));
   } catch (e) {
     next(e);
@@ -26,6 +30,10 @@ eventsRouter.get("/", authenticate, async (req, res, next) => {
 eventsRouter.get("/:id", authenticate, async (req, res, next) => {
   try {
     const allowedIds = await getAllowedDataAreaIds(req.user!.userId, "canRead");
+    if (allowedIds.length === 0) {
+      res.status(404).json({ error: "Событие не найдено" });
+      return;
+    }
     const row = await svc.getEvent(Number(req.params.id), allowedIds);
     if (!row) {
       res.status(404).json({ error: "Событие не найдено" });
@@ -71,19 +79,18 @@ eventsRouter.put("/:id", authenticate, async (req, res, next) => {
       res.status(404).json({ error: "Событие не найдено" });
       return;
     }
-    if (existing.dataAreaId) {
-      const endDate = body.endDate ?? body.startDate;
-      const fieldsChanged =
-        existing.name !== body.name ||
-        existing.startDate !== body.startDate ||
-        (existing.endDate ?? existing.startDate) !== endDate ||
-        (existing.notes ?? null) !== (body.notes ?? null);
-      if (fieldsChanged) {
-        if (!(await checkPermission(req.user!.userId, existing.dataAreaId, "canUpdate"))) {
-          res.status(403).json({ error: "Нет права на редактирование" });
-          return;
-        }
-      } else {
+    const endDate = body.endDate ?? body.startDate;
+    const fieldsChanged =
+      existing.name !== body.name ||
+      existing.startDate !== body.startDate ||
+      (existing.endDate ?? existing.startDate) !== endDate ||
+      (existing.notes ?? null) !== (body.notes ?? null);
+    if (fieldsChanged) {
+      if (!(await checkPermission(req.user!.userId, existing.dataAreaId, "canUpdate"))) {
+        res.status(403).json({ error: "Нет права на редактирование" });
+        return;
+      }
+    } else {
         if (!(await checkPermission(req.user!.userId, existing.dataAreaId, "canRead"))) {
           res.status(404).json({ error: "Событие не найдено" });
           return;
@@ -155,7 +162,6 @@ eventsRouter.put("/:id", authenticate, async (req, res, next) => {
             return;
           }
         }
-      }
     }
     const row = await svc.updateEvent(id, body);
     if (!row) {
@@ -176,7 +182,7 @@ eventsRouter.delete("/:id", authenticate, async (req, res, next) => {
       res.status(404).json({ error: "Событие не найдено" });
       return;
     }
-    if (existing.dataAreaId && !(await checkPermission(req.user!.userId, existing.dataAreaId, "canDelete"))) {
+    if (!(await checkPermission(req.user!.userId, existing.dataAreaId, "canDelete"))) {
       res.status(403).json({ error: "Нет права на удаление" });
       return;
     }
@@ -219,7 +225,7 @@ eventsRouter.post("/:id/ai-summary", authenticate, async (req, res, next) => {
       return;
     }
 
-    if (existing.dataAreaId && !(await checkPermission(userId, existing.dataAreaId, "canUpdate"))) {
+    if (!(await checkPermission(userId, existing.dataAreaId, "canUpdate"))) {
       res.status(403).json({ error: "Нет права на редактирование" });
       return;
     }
@@ -292,7 +298,7 @@ eventsRouter.post("/:id/dependencies", authenticate, async (req, res, next) => {
       res.status(404).json({ error: "Событие не найдено" });
       return;
     }
-    const [depExists] = await db.select({ id: eventTable.id }).from(eventTable).where(eq(eventTable.id, body.depEventId)).limit(1);
+    const [depExists] = await db.select({ id: eventTable.id, dataAreaId: eventTable.dataAreaId }).from(eventTable).where(eq(eventTable.id, body.depEventId)).limit(1);
     if (!depExists) {
       res.status(404).json({ error: "Зависимое событие не найдено" });
       return;
@@ -302,15 +308,17 @@ eventsRouter.post("/:id/dependencies", authenticate, async (req, res, next) => {
       return;
     }
 
-    const dataAreaId = existing.dataAreaId;
-    if (dataAreaId) {
-      if (!(await checkPermission(req.user!.userId, dataAreaId, "canUpdate"))) {
-        res.status(403).json({ error: "Нет права на редактирование" });
-        return;
-      }
+    if (!(await checkPermission(req.user!.userId, depExists.dataAreaId, "canRead"))) {
+      res.status(404).json({ error: "Зависимое событие не найдено" });
+      return;
     }
 
-    const dep = await svc.addDependency(eventId, body, dataAreaId);
+    if (!(await checkPermission(req.user!.userId, existing.dataAreaId, "canUpdate"))) {
+      res.status(403).json({ error: "Нет права на редактирование" });
+      return;
+    }
+
+    const dep = await svc.addDependency(eventId, body, existing.dataAreaId);
     res.status(201).json(dep);
   } catch (e) {
     next(e);
@@ -328,7 +336,7 @@ eventsRouter.patch("/:id/dependencies/:depId", authenticate, async (req, res, ne
       res.status(404).json({ error: "Событие не найдено" });
       return;
     }
-    if (existing.dataAreaId && !(await checkPermission(req.user!.userId, existing.dataAreaId, "canUpdate"))) {
+    if (!(await checkPermission(req.user!.userId, existing.dataAreaId, "canUpdate"))) {
       res.status(403).json({ error: "Нет права на редактирование" });
       return;
     }
@@ -354,7 +362,7 @@ eventsRouter.delete("/:id/dependencies/:depId", authenticate, async (req, res, n
       res.status(404).json({ error: "Событие не найдено" });
       return;
     }
-    if (existing.dataAreaId && !(await checkPermission(req.user!.userId, existing.dataAreaId, "canDelete"))) {
+    if (!(await checkPermission(req.user!.userId, existing.dataAreaId, "canDelete"))) {
       res.status(403).json({ error: "Нет права на удаление" });
       return;
     }

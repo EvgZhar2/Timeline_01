@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/api/client";
 import { Sheet } from "@/components/Sheet";
-import { Check, LogOut, Shield, Sparkles } from "lucide-react";
+import { Check, LogOut, Share2, Shield, Sparkles } from "lucide-react";
+import { ShareDialog } from "@/features/sharing/ShareDialog";
 import { TooltipButton } from "@/components/TooltipButton";
 import { useAuth } from "@/auth/AuthContext";
 import { useNavigate } from "react-router-dom";
@@ -40,6 +41,10 @@ export function ProfileSheet({ open, onOpenChange }: ProfileSheetProps) {
   const [passwordError, setPasswordError] = useState("");
   const [profileSuccess, setProfileSuccess] = useState(false);
   const [passwordSuccess, setPasswordSuccess] = useState(false);
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+
+  const currentArea = settings?.availableAreas.find((a) => a.id === currentDataAreaId);
+  const isAreaOwner = currentArea?.ownerId != null && currentArea.ownerId === user?.id;
 
   const updateProfileMut = useMutation({
     mutationFn: (body: { firstName?: string; lastName?: string }) =>
@@ -167,14 +172,15 @@ export function ProfileSheet({ open, onOpenChange }: ProfileSheetProps) {
             <div className="rounded bg-green-50 p-2 text-xs text-green-600">Профиль сохранён</div>
           )}
 
-          <TooltipButton
-            label="Сохранить профиль"
+          <button
+            type="button"
             onClick={handleSaveProfile}
             disabled={updateProfileMut.isPending}
-            className="self-start rounded bg-blue-600 px-3 py-1 text-sm text-white disabled:opacity-50"
+            className="flex items-center gap-1.5 self-start rounded bg-blue-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
           >
             <Check size={16} />
-          </TooltipButton>
+            Сохранить
+          </button>
         </section>
 
         {/* AI Quota */}
@@ -184,15 +190,34 @@ export function ProfileSheet({ open, onOpenChange }: ProfileSheetProps) {
         {settings && settings.availableAreas.length > 0 && (
           <section className="space-y-2">
             <h3 className="font-medium">Область данных</h3>
-            <select
-              value={currentDataAreaId ?? ""}
-              onChange={(e) => handleAreaChange(Number(e.target.value))}
-              className="w-full rounded border border-slate-300 bg-white px-3 py-1.5 text-sm"
-            >
-              {settings.availableAreas.map((area) => (
-                <option key={area.id} value={area.id}>{area.name}</option>
-              ))}
-            </select>
+            <div className="flex gap-2">
+              <select
+                value={currentDataAreaId ?? ""}
+                onChange={(e) => handleAreaChange(Number(e.target.value))}
+                className="flex-1 rounded border border-slate-300 bg-white px-3 py-1.5 text-sm"
+              >
+                {settings.availableAreas.map((area) => (
+                  <option key={area.id} value={area.id}>{area.name}</option>
+                ))}
+              </select>
+              {isAreaOwner && currentDataAreaId && (
+                <TooltipButton
+                  label="Управление доступом"
+                  onClick={() => setShareDialogOpen(true)}
+                  className="rounded border border-slate-300 bg-white p-1.5 text-slate-600 hover:bg-slate-100"
+                >
+                  <Share2 size={18} />
+                </TooltipButton>
+              )}
+            </div>
+            {isAreaOwner && currentDataAreaId && currentArea && (
+              <ShareDialog
+                open={shareDialogOpen}
+                onOpenChange={setShareDialogOpen}
+                areaId={currentDataAreaId}
+                areaName={currentArea.name}
+              />
+            )}
           </section>
         )}
 
@@ -237,14 +262,15 @@ export function ProfileSheet({ open, onOpenChange }: ProfileSheetProps) {
             <div className="rounded bg-green-50 p-2 text-xs text-green-600">Пароль изменён</div>
           )}
 
-          <TooltipButton
-            label="Сменить пароль"
+          <button
+            type="button"
             onClick={handleChangePassword}
             disabled={changePasswordMut.isPending}
-            className="self-start rounded bg-blue-600 px-3 py-1 text-sm text-white disabled:opacity-50"
+            className="flex items-center gap-1.5 self-start rounded bg-blue-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
           >
             <Check size={16} />
-          </TooltipButton>
+            Сменить пароль
+          </button>
         </section>
 
         {/* Separator */}

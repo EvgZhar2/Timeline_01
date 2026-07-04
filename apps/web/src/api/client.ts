@@ -103,6 +103,8 @@ export const api = {
         request<UserDto>("/api/admin/users/create", { method: "POST", body: JSON.stringify(body) }),
       update: (id: number, body: Record<string, unknown>) =>
         request<UserDto>(`/api/admin/users/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+      delete: (id: number) =>
+        request<void>(`/api/admin/users/${id}`, { method: "DELETE" }),
       dataAreas: (id: number) => request<number[]>(`/api/admin/users/${id}/data-areas`),
     },
     nextUserCode: () => request<{ code: string; nextSerial: number }>("/api/admin/next-user-code"),
@@ -304,5 +306,50 @@ export const api = {
         headers: {},
       });
     },
+  },
+  sharing: {
+    requestAccess: (dataAreaId: number) =>
+      request(`/api/sharing/data-areas/${dataAreaId}/request`, { method: "POST" }),
+    incomingRequests: () =>
+      request<{
+        id: number;
+        requesterId: number;
+        dataAreaId: number;
+        status: string;
+        requestedAt: string;
+        areaName: string;
+        requesterLogin: string;
+      }[]>("/api/sharing/access-requests/incoming"),
+    outgoingRequests: () =>
+      request<{
+        id: number;
+        dataAreaId: number;
+        status: string;
+        requestedAt: string;
+        respondedAt: string | null;
+        areaName: string;
+      }[]>("/api/sharing/access-requests/outgoing"),
+    approveRequest: (requestId: number) =>
+      request(`/api/sharing/access-requests/${requestId}/approve`, { method: "POST" }),
+    rejectRequest: (requestId: number) =>
+      request(`/api/sharing/access-requests/${requestId}/reject`, { method: "POST" }),
+    shareDirect: (
+      dataAreaId: number,
+      body: {
+        userLogin: string;
+        canRead?: boolean;
+        canCreate?: boolean;
+        canUpdate?: boolean;
+        canDelete?: boolean;
+      },
+    ) =>
+      request(`/api/sharing/data-areas/${dataAreaId}/share`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    revokeAccess: (dataAreaId: number, userId: number) =>
+      request(`/api/sharing/data-areas/${dataAreaId}/share/${userId}`, {
+        method: "DELETE",
+      }),
   },
 };

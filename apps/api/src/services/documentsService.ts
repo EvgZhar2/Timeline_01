@@ -58,8 +58,8 @@ export async function createFromUrl(
   eventId: number,
   description: string,
   originalLink: string,
-  resourceType?: string,
-  dataAreaId?: number | null,
+  resourceType: string | undefined,
+  dataAreaId: number,
 ): Promise<DocumentDto> {
   const [doc] = await db
     .insert(documentTable)
@@ -93,8 +93,8 @@ export async function createFromUpload(
   description: string,
   _buffer: Buffer,
   filename: string,
-  mime?: string,
-  dataAreaId?: number | null,
+  mime: string | undefined,
+  dataAreaId: number,
 ): Promise<DocumentDto> {
   const ext = extname(filename) || ".bin";
   const resourceType = detectType(filename, mime);

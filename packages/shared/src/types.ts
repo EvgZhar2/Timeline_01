@@ -59,7 +59,7 @@ export interface UserDataAreaDto {
 
 export interface AuthSettingsDto {
   currentDataAreaId: number;
-  availableAreas: { id: number; name: string }[];
+  availableAreas: { id: number; name: string; isPersonal: boolean; ownerId: number | null }[];
 }
 
 export interface TimelineDto {

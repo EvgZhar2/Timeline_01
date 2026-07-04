@@ -49,6 +49,11 @@ async function seed() {
     .returning();
   console.log("+ User: admin");
 
+  await db
+    .update(sysDataAreaTable)
+    .set({ ownerId: adminUser.id })
+    .where(eq(sysDataAreaTable.id, defaultArea.id));
+
   await db.insert(sysUserDataArea).values({
     userId: adminUser.id,
     dataAreaId: defaultArea.id,
@@ -97,11 +102,11 @@ async function seed() {
   // ── 4. Demo data ──
   const [t1] = await db
     .insert(timelineTable)
-    .values({ name: "Мировая история", description: "Основная шкала", sortIndex: 0 })
+    .values({ name: "Мировая история", description: "Основная шкала", sortIndex: 0, dataAreaId: defaultArea.id })
     .returning();
   const [t2] = await db
     .insert(timelineTable)
-    .values({ name: "Наука и культура", sortIndex: 1 })
+    .values({ name: "Наука и культура", sortIndex: 1, dataAreaId: defaultArea.id })
     .returning();
 
   const [e1] = await db
@@ -111,6 +116,7 @@ async function seed() {
       startDate: "1969-07-20",
       endDate: "1969-07-20",
       notes: "Apollo 11",
+      dataAreaId: defaultArea.id,
     })
     .returning();
 
@@ -120,13 +126,14 @@ async function seed() {
       name: "Вторая мировая война",
       startDate: "1939-09-01",
       endDate: "1945-09-02",
+      dataAreaId: defaultArea.id,
     })
     .returning();
 
   await db.insert(eventTimelineLink).values([
-    { eventId: e1.id, timelineId: t1.id },
-    { eventId: e2.id, timelineId: t1.id },
-    { eventId: e1.id, timelineId: t2.id },
+    { eventId: e1.id, timelineId: t1.id, dataAreaId: defaultArea.id },
+    { eventId: e2.id, timelineId: t1.id, dataAreaId: defaultArea.id },
+    { eventId: e1.id, timelineId: t2.id, dataAreaId: defaultArea.id },
   ]);
 
   // ── 6. AI settings defaults ──

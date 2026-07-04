@@ -206,7 +206,8 @@ export async function listEvents(timelineId?: number, allowedDataAreaIds?: numbe
     conditions.push(inArray(eventTable.id, eventIds));
   }
 
-  if (allowedDataAreaIds && allowedDataAreaIds.length > 0) {
+  if (allowedDataAreaIds !== undefined) {
+    if (allowedDataAreaIds.length === 0) return [];
     conditions.push(inArray(eventTable.dataAreaId, allowedDataAreaIds));
   }
 
@@ -222,14 +223,14 @@ export async function listEvents(timelineId?: number, allowedDataAreaIds?: numbe
 export async function getEvent(id: number, allowedDataAreaIds?: number[]): Promise<EventDto | null> {
   const [row] = await db.select().from(eventTable).where(eq(eventTable.id, id)).limit(1);
   if (!row) return null;
-  if (allowedDataAreaIds && allowedDataAreaIds.length > 0 && row.dataAreaId && !allowedDataAreaIds.includes(row.dataAreaId)) {
+  if (allowedDataAreaIds !== undefined && (allowedDataAreaIds.length === 0 || (row.dataAreaId != null && !allowedDataAreaIds.includes(row.dataAreaId)))) {
     return null;
   }
   const rel = await loadEventRelations([id]);
   return toDto(row, rel);
 }
 
-export async function createEvent(data: EventCreate, dataAreaId?: number | null): Promise<EventDto> {
+export async function createEvent(data: EventCreate, dataAreaId: number): Promise<EventDto> {
   const endDate = data.endDate ?? data.startDate;
   const [row] = await db
     .insert(eventTable)
@@ -295,7 +296,7 @@ async function syncEventLinks(eventId: number, data: EventCreate): Promise<void>
       .where(inArray(timelineTable.id, data.timelineIds));
     const areaById = new Map(timelines.map((t) => [t.id, t.dataAreaId]));
     for (const timelineId of data.timelineIds) {
-      await db.insert(eventTimelineLink).values({ eventId, timelineId, dataAreaId: areaById.get(timelineId) ?? null });
+      await db.insert(eventTimelineLink).values({ eventId, timelineId, dataAreaId: areaById.get(timelineId) ?? 0 });
     }
   }
   if ((data.tagIds ?? []).length > 0) {
@@ -305,7 +306,7 @@ async function syncEventLinks(eventId: number, data: EventCreate): Promise<void>
       .where(inArray(tagTable.id, data.tagIds!));
     const areaById = new Map(tags.map((t) => [t.id, t.dataAreaId]));
     for (const tagId of data.tagIds!) {
-      await db.insert(tagEventLink).values({ eventId, tagId, dataAreaId: areaById.get(tagId) ?? null });
+      await db.insert(tagEventLink).values({ eventId, tagId, dataAreaId: areaById.get(tagId) ?? 0 });
     }
   }
 }
@@ -318,7 +319,7 @@ export async function deleteEvent(id: number): Promise<boolean> {
 export async function addDependency(
   eventId: number,
   data: DependencyCreate,
-  dataAreaId?: number | null,
+  dataAreaId: number,
 ): Promise<EventDependencyDto> {
   // Ensure neither direction exists
   const dir1Exists = await db

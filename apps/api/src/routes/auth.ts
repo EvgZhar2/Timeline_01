@@ -171,6 +171,11 @@ authRouter.post("/register", loginLimiter, async (req, res, next) => {
       return;
     }
 
+    if (body.login === "admin") {
+      res.status(403).json({ error: "Этот логин зарезервирован" });
+      return;
+    }
+
     const [emailExisting] = await db
       .select()
       .from(sysUserTable)
@@ -210,6 +215,11 @@ authRouter.post("/register", loginLimiter, async (req, res, next) => {
         emailTokenExpiresAt: tokenExpiresAt,
       })
       .returning();
+
+    await db
+      .update(sysDataAreaTable)
+      .set({ ownerId: user.id })
+      .where(eq(sysDataAreaTable.id, personalArea.id));
 
     await db.insert(sysUserDataArea).values({
       userId: user.id,
@@ -617,6 +627,8 @@ authRouter.get("/settings", authenticate, async (req, res, next) => {
       .select({
         dataAreaId: sysUserDataArea.dataAreaId,
         name: sysDataAreaTable.name,
+        isPersonal: sysDataAreaTable.isPersonal,
+        ownerId: sysDataAreaTable.ownerId,
       })
       .from(sysUserDataArea)
       .innerJoin(sysDataAreaTable, eq(sysUserDataArea.dataAreaId, sysDataAreaTable.id))
@@ -641,6 +653,8 @@ authRouter.get("/settings", authenticate, async (req, res, next) => {
       availableAreas: permissions.map((p) => ({
         id: p.dataAreaId,
         name: p.name,
+        isPersonal: p.isPersonal,
+        ownerId: p.ownerId,
       })),
     });
   } catch (e) {

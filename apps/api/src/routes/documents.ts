@@ -15,9 +15,9 @@ const upload = multer({
 
 export const documentsRouter = Router();
 
-async function getEventDataAreaId(eventId: number): Promise<number | null> {
+async function getEventDataAreaId(eventId: number): Promise<number> {
   const [event] = await db.select({ dataAreaId: eventTable.dataAreaId }).from(eventTable).where(eq(eventTable.id, eventId)).limit(1);
-  return event?.dataAreaId ?? null;
+  return event?.dataAreaId ?? 0;
 }
 
 documentsRouter.get("/", authenticate, async (req, res, next) => {
@@ -28,7 +28,7 @@ documentsRouter.get("/", authenticate, async (req, res, next) => {
       return;
     }
     const areaId = await getEventDataAreaId(eventId);
-    if (areaId && !(await checkPermission(req.user!.userId, areaId, "canRead"))) {
+    if (!(await checkPermission(req.user!.userId, areaId, "canRead"))) {
       res.status(403).json({ error: "Нет доступа к событию" });
       return;
     }
@@ -38,9 +38,34 @@ documentsRouter.get("/", authenticate, async (req, res, next) => {
   }
 });
 
-documentsRouter.get("/:id/preview", async (req, res, next) => {
+documentsRouter.get("/:id/preview", authenticate, async (req, res, next) => {
   try {
-    const url = await svc.getPreviewUrl(Number(req.params.id));
+    const docId = Number(req.params.id);
+
+    const [link] = await db
+      .select({ eventId: documentEventLink.eventId })
+      .from(documentEventLink)
+      .where(eq(documentEventLink.documentId, docId))
+      .limit(1);
+
+    let areaId: number;
+    if (link) {
+      areaId = await getEventDataAreaId(link.eventId);
+    } else {
+      const [doc] = await db
+        .select({ dataAreaId: documentTable.dataAreaId })
+        .from(documentTable)
+        .where(eq(documentTable.documentId, docId))
+        .limit(1);
+      areaId = doc?.dataAreaId ?? 0;
+    }
+
+    if (!(await checkPermission(req.user!.userId, areaId, "canRead"))) {
+      res.status(404).json({ error: "Документ не найден" });
+      return;
+    }
+
+    const url = await svc.getPreviewUrl(docId);
     if (!url) {
       res.status(404).json({ error: "Документ не найден" });
       return;
@@ -57,7 +82,7 @@ documentsRouter.post("/", authenticate, upload.single("file"), async (req, res, 
     const description = req.body.description || req.file?.originalname || "Файл";
 
     const eventDataAreaId = await getEventDataAreaId(eventId);
-    if (eventDataAreaId && !(await checkPermission(req.user!.userId, eventDataAreaId, "canCreate"))) {
+    if (!(await checkPermission(req.user!.userId, eventDataAreaId, "canCreate"))) {
       res.status(403).json({ error: "Нет права на создание вложений" });
       return;
     }
@@ -94,7 +119,17 @@ documentsRouter.patch("/:id/primary", authenticate, async (req, res, next) => {
       .limit(1);
     if (link) {
       const areaId = await getEventDataAreaId(link.eventId);
-      if (areaId && !(await checkPermission(req.user!.userId, areaId, "canUpdate"))) {
+      if (!(await checkPermission(req.user!.userId, areaId, "canUpdate"))) {
+        res.status(403).json({ error: "Нет права на изменение" });
+        return;
+      }
+    } else {
+      const [doc] = await db
+        .select({ dataAreaId: documentTable.dataAreaId })
+        .from(documentTable)
+        .where(eq(documentTable.documentId, Number(req.params.id)))
+        .limit(1);
+      if (!doc?.dataAreaId || !(await checkPermission(req.user!.userId, doc.dataAreaId, "canUpdate"))) {
         res.status(403).json({ error: "Нет права на изменение" });
         return;
       }
@@ -116,7 +151,17 @@ documentsRouter.delete("/:id", authenticate, async (req, res, next) => {
       .limit(1);
     if (link) {
       const areaId = await getEventDataAreaId(link.eventId);
-      if (areaId && !(await checkPermission(req.user!.userId, areaId, "canDelete"))) {
+      if (!(await checkPermission(req.user!.userId, areaId, "canDelete"))) {
+        res.status(403).json({ error: "Нет права на удаление" });
+        return;
+      }
+    } else {
+      const [doc] = await db
+        .select({ dataAreaId: documentTable.dataAreaId })
+        .from(documentTable)
+        .where(eq(documentTable.documentId, id))
+        .limit(1);
+      if (!doc?.dataAreaId || !(await checkPermission(req.user!.userId, doc.dataAreaId, "canDelete"))) {
         res.status(403).json({ error: "Нет права на удаление" });
         return;
       }

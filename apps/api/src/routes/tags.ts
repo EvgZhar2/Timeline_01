@@ -9,9 +9,10 @@ import { checkPermission, getCurrentDataAreaId, getAllowedDataAreaIds } from "..
 
 export const tagsRouter = Router();
 
-tagsRouter.get("/recent", authenticate, async (_req, res, next) => {
+tagsRouter.get("/recent", authenticate, async (req, res, next) => {
   try {
-    res.json(await svc.getRecentTags());
+    const allowedIds = await getAllowedDataAreaIds(req.user!.userId, "canRead");
+    res.json(await svc.getRecentTags(allowedIds));
   } catch (e) {
     next(e);
   }
@@ -21,6 +22,10 @@ tagsRouter.get("/", authenticate, async (req, res, next) => {
   try {
     const q = typeof req.query.q === "string" ? req.query.q : undefined;
     const allowedIds = await getAllowedDataAreaIds(req.user!.userId, "canRead");
+    if (allowedIds.length === 0) {
+      res.json([]);
+      return;
+    }
     res.json(await svc.listTags(q, allowedIds));
   } catch (e) {
     next(e);
@@ -50,7 +55,7 @@ tagsRouter.put("/:id", authenticate, async (req, res, next) => {
       res.status(404).json({ error: "Тег не найден" });
       return;
     }
-    if (existing.dataAreaId && !(await checkPermission(req.user!.userId, existing.dataAreaId, "canUpdate"))) {
+    if (!(await checkPermission(req.user!.userId, existing.dataAreaId, "canUpdate"))) {
       res.status(403).json({ error: "Нет права на редактирование" });
       return;
     }
@@ -68,7 +73,7 @@ tagsRouter.delete("/:id", authenticate, async (req, res, next) => {
       res.status(404).json({ error: "Тег не найден" });
       return;
     }
-    if (existing.dataAreaId && !(await checkPermission(req.user!.userId, existing.dataAreaId, "canDelete"))) {
+    if (!(await checkPermission(req.user!.userId, existing.dataAreaId, "canDelete"))) {
       res.status(403).json({ error: "Нет права на удаление" });
       return;
     }

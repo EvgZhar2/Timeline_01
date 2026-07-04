@@ -16,6 +16,7 @@ import { eventsRouter } from "./routes/events.js";
 import { importExportRouter } from "./routes/importExport.js";
 import { pdfRouter } from "./routes/pdf.js";
 import { settingsRouter } from "./routes/settings.js";
+import { sharingRouter } from "./routes/sharing.js";
 import { tagsRouter } from "./routes/tags.js";
 import { timelinesRouter } from "./routes/timelines.js";
 
@@ -57,6 +58,7 @@ app.use("/api/documents", documentsRouter);
 app.use("/api/import-export", importExportRouter);
 app.use("/api/pdf", pdfRouter);
 app.use("/api/settings", settingsRouter);
+app.use("/api/sharing", sharingRouter);
 
 app.use(errorHandler);
 

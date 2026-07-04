@@ -109,6 +109,39 @@ adminRouter.put("/users/:id", async (req, res, next) => {
   }
 });
 
+// DELETE /admin/users/:id
+adminRouter.delete("/users/:id", async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+
+    if (id === req.user!.userId) {
+      res.status(400).json({ error: "Нельзя удалить самого себя" });
+      return;
+    }
+
+    const [existing] = await db
+      .select()
+      .from(sysUserTable)
+      .where(eq(sysUserTable.id, id))
+      .limit(1);
+
+    if (!existing) {
+      res.status(404).json({ error: "Пользователь не найден" });
+      return;
+    }
+
+    if (existing.login === "admin") {
+      res.status(403).json({ error: "Нельзя удалить администратора" });
+      return;
+    }
+
+    await db.delete(sysUserTable).where(eq(sysUserTable.id, id));
+    res.status(204).send();
+  } catch (e) {
+    next(e);
+  }
+});
+
 // GET /admin/next-user-code
 adminRouter.get("/next-user-code", async (_req, res, next) => {
   try {
@@ -192,6 +225,12 @@ adminRouter.post("/users/create", async (req, res, next) => {
       })
       .returning();
 
+    // Set owner
+    await db
+      .update(sysDataAreaTable)
+      .set({ ownerId: user.id })
+      .where(eq(sysDataAreaTable.id, personalArea.id));
+
     // Full CRUD rights on personal DataArea
     await db.insert(sysUserDataArea).values({
       userId: user.id,
@@ -269,7 +308,7 @@ adminRouter.post("/data-areas", async (req, res, next) => {
     }
     const [area] = await db
       .insert(sysDataAreaTable)
-      .values({ name: name.trim(), description: description?.trim() || null })
+      .values({ name: name.trim(), description: description?.trim() || null, ownerId: req.user!.userId })
       .returning();
     res.status(201).json(area);
   } catch (e) {

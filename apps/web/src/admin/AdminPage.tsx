@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, Pencil, Plus, Save, Search, UserPlus, X } from "lucide-react";
+import { ArrowLeft, Check, Pencil, Plus, Save, Search, Trash2, UserPlus, X } from "lucide-react";
 import { TooltipButton } from "@/components/TooltipButton";
 import { api } from "@/api/client";
 import type { CreateUserRequest } from "@timeline/shared";
@@ -82,6 +82,18 @@ function UsersTab() {
   const cancelEdit = () => {
     setEditingId(null);
     setUserAreaIds([]);
+  };
+
+  const deleteUserMut = useMutation({
+    mutationFn: (id: number) => api.admin.users.delete(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
+    },
+  });
+
+  const handleDeleteUser = (user: NonNullable<typeof users>[number]) => {
+    if (!confirm(`Удалить пользователя «${user.login}»? Все его данные будут удалены безвозвратно.`)) return;
+    deleteUserMut.mutate(user.id);
   };
 
   if (isLoading) return <div className="p-4 text-slate-400">Загрузка...</div>;
@@ -196,6 +208,11 @@ function UsersTab() {
               <TooltipButton label="Редактировать" onClick={() => startEdit(u)} className="shrink-0 rounded border p-1.5 hover:bg-slate-50">
                 <Pencil size={14} />
               </TooltipButton>
+              {u.login !== "admin" && (
+                <TooltipButton label="Удалить" onClick={() => handleDeleteUser(u)} disabled={deleteUserMut.isPending} className="shrink-0 rounded border border-red-200 p-1.5 text-red-500 hover:bg-red-50 disabled:opacity-50">
+                  <Trash2 size={14} />
+                </TooltipButton>
+              )}
             </>
           )}
         </div>

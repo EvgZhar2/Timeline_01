@@ -7,6 +7,7 @@ export const sysDataAreaTable = pgTable("SysDataAreaTable", {
   name: varchar("Name", { length: 100 }).notNull(),
   description: varchar("Description", { length: 255 }),
   isPersonal: boolean("IsPersonal").notNull().default(false),
+  ownerId: integer("OwnerId"),
   createdAt: timestamp("CreatedAt", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -90,7 +91,7 @@ export const timelineTable = pgTable("TimelineTable", {
   description: varchar("Description", { length: 255 }),
   iconUrl: text("IconUrl"),
   sortIndex: integer("SortIndex").default(0),
-  dataAreaId: integer("DataAreaId").references(() => sysDataAreaTable.id),
+  dataAreaId: integer("DataAreaId").notNull().references(() => sysDataAreaTable.id),
   createdDateTime: timestamp("CreatedDateTime", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -102,7 +103,7 @@ export const eventTable = pgTable("EventTable", {
   startDate: date("StartDate").notNull(),
   endDate: date("EndDate"),
   notes: text("Notes"),
-  dataAreaId: integer("DataAreaId").references(() => sysDataAreaTable.id),
+  dataAreaId: integer("DataAreaId").notNull().references(() => sysDataAreaTable.id),
   createdDateTime: timestamp("CreatedDateTime", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -118,7 +119,7 @@ export const eventTimelineLink = pgTable(
       .notNull()
       .references(() => timelineTable.id, { onDelete: "cascade" }),
     description: varchar("Description", { length: 60 }),
-    dataAreaId: integer("DataAreaId").references(() => sysDataAreaTable.id),
+    dataAreaId: integer("DataAreaId").notNull().references(() => sysDataAreaTable.id),
     createdDateTime: timestamp("CreatedDateTime", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -131,7 +132,7 @@ export const tagTable = pgTable("TagTable", {
   name: varchar("Name", { length: 40 }).notNull(),
   color: integer("Color").notNull(),
   previewUrl: text("PreviewUrl"),
-  dataAreaId: integer("DataAreaId").references(() => sysDataAreaTable.id),
+  dataAreaId: integer("DataAreaId").notNull().references(() => sysDataAreaTable.id),
   createdDateTime: timestamp("CreatedDateTime", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -146,7 +147,7 @@ export const tagEventLink = pgTable(
     tagId: integer("TagId")
       .notNull()
       .references(() => tagTable.id, { onDelete: "cascade" }),
-    dataAreaId: integer("DataAreaId").references(() => sysDataAreaTable.id),
+    dataAreaId: integer("DataAreaId").notNull().references(() => sysDataAreaTable.id),
     createdDateTime: timestamp("CreatedDateTime", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -160,7 +161,7 @@ export const documentTable = pgTable("DocumentTable", {
   originalLink: varchar("OriginalLink", { length: 1200 }),
   storageLink: varchar("StorageLink", { length: 1200 }),
   resourceType: varchar("ResourceType", { length: 100 }),
-  dataAreaId: integer("DataAreaId").references(() => sysDataAreaTable.id),
+  dataAreaId: integer("DataAreaId").notNull().references(() => sysDataAreaTable.id),
   createdDateTime: timestamp("CreatedDateTime", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -176,7 +177,7 @@ export const documentEventLink = pgTable(
       .notNull()
       .references(() => documentTable.documentId, { onDelete: "cascade" }),
     isPrimary: boolean("IsPrimary").notNull().default(false),
-    dataAreaId: integer("DataAreaId").references(() => sysDataAreaTable.id),
+    dataAreaId: integer("DataAreaId").notNull().references(() => sysDataAreaTable.id),
     createdDateTime: timestamp("CreatedDateTime", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -237,7 +238,7 @@ export const eventDependencyTable = pgTable(
       .notNull()
       .references(() => eventTable.id, { onDelete: "cascade" }),
     dependencyType: varchar("DependencyType", { length: 20 }).notNull(),
-    dataAreaId: integer("DataAreaId").references(() => sysDataAreaTable.id),
+    dataAreaId: integer("DataAreaId").notNull().references(() => sysDataAreaTable.id),
     createdDateTime: timestamp("CreatedDateTime", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -246,6 +247,22 @@ export const eventDependencyTable = pgTable(
     uniqueIndex("EventDependencyLink_unique").on(t.eventId, t.depEventId),
   ],
 );
+
+export const sysAccessRequest = pgTable("SysAccessRequest", {
+  id: serial("Id").primaryKey(),
+  requesterId: integer("RequesterId")
+    .notNull()
+    .references(() => sysUserTable.id, { onDelete: "cascade" }),
+  dataAreaId: integer("DataAreaId")
+    .notNull()
+    .references(() => sysDataAreaTable.id, { onDelete: "cascade" }),
+  status: varchar("Status", { length: 20 }).notNull().default("pending"),
+  requestedAt: timestamp("RequestedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  respondedAt: timestamp("RespondedAt", { withTimezone: true }),
+  respondedBy: integer("RespondedBy").references(() => sysUserTable.id, { onDelete: "set null" }),
+});
 
 export const appSettings = pgTable("AppSettings", {
   key: text("Key").primaryKey(),
