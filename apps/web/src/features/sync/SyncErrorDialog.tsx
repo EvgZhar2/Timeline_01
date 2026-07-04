@@ -27,7 +27,7 @@ export function SyncErrorDialog() {
       .where("status")
       .equals("failed")
       .toArray();
-    setFailedEntries(items.map((i) => ({ id: i.id, entityType: i.entityType, operation: i.operation, errorMessage: i.errorMessage })));
+    setFailedEntries(items.map((i: { id: number; entityType: string; operation: string; errorMessage: string | null }) => ({ id: i.id, entityType: i.entityType, operation: i.operation, errorMessage: i.errorMessage })));
   };
 
   const handleRemove = async (id: number) => {

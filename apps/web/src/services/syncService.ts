@@ -59,10 +59,10 @@ export async function sync(dataAreaId: number): Promise<void> {
     return;
   }
 
-  const pending = await offlineDb.syncQueue
+      const pending = await offlineDb.syncQueue
     .where("status")
     .anyOf("pending", "failed")
-    .toArray();
+    .toArray() as import("@/db/offlineDb").SyncQueueEntry[];
 
   if (pending.length === 0) return;
 
@@ -77,7 +77,7 @@ export async function sync(dataAreaId: number): Promise<void> {
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify({
-        changes: pending.map((p) => ({
+        changes: pending.map((p: import("@/db/offlineDb").SyncQueueEntry) => ({
           entityType: p.entityType,
           operation: p.operation,
           clientId: p.clientId,
