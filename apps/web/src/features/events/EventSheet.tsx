@@ -1006,30 +1006,43 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
           <div>
             <p className="mb-2 text-xs font-medium text-slate-500">Существующие связи</p>
             {event?.dependencies && event.dependencies.length > 0 ? (
-              <div className="space-y-1">
-                {event.dependencies.map((dep) => (
-                  <div key={dep.depEventId} className="flex items-center gap-2 rounded border border-slate-200 px-2 py-1.5">
-                    <Link2 size={14} className="shrink-0 text-slate-400" />
-                    <button
-                      type="button"
-                      className="min-w-0 flex-1 truncate text-left text-sm text-blue-600 hover:text-blue-800 hover:underline"
-                      onClick={(e) => { e.stopPropagation(); onNavigateToEvent?.(dep.depEventId); }}
-                    >
-                      {dep.depEventName ?? dep.depEventId}
-                    </button>
-                    <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">
-                      {dependencyTypeLabel(dep.dependencyType, true)}
-                    </span>
-                    <button
-                      type="button"
-                      className="shrink-0 text-xs text-red-500 hover:text-red-700"
-                      title="Удалить связь"
-                      onClick={() => removeDepMut.mutate(dep.depEventId)}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ))}
+              <div className="space-y-3">
+                {(() => {
+                  const grouped = new Map<string, typeof event.dependencies>();
+                  for (const dep of event.dependencies) {
+                    const label = dependencyTypeLabel(dep.dependencyType, false);
+                    const arr = grouped.get(label) ?? [];
+                    arr.push(dep);
+                    grouped.set(label, arr);
+                  }
+                  return Array.from(grouped.entries()).map(([label, deps]) => (
+                    <div key={label}>
+                      <p className="mb-1 text-xs font-semibold text-slate-600">{label}</p>
+                      <div className="space-y-1">
+                        {deps.map((dep) => (
+                          <div key={dep.depEventId} className="flex items-center gap-2 rounded border border-slate-200 px-2 py-1.5">
+                            <Link2 size={14} className="shrink-0 text-slate-400" />
+                            <button
+                              type="button"
+                              className="min-w-0 flex-1 truncate text-left text-sm text-blue-600 hover:text-blue-800 hover:underline"
+                              onClick={(e) => { e.stopPropagation(); onNavigateToEvent?.(dep.depEventId); }}
+                            >
+                              {dep.depEventName ?? dep.depEventId}
+                            </button>
+                            <button
+                              type="button"
+                              className="shrink-0 text-xs text-red-500 hover:text-red-700"
+                              title="Удалить связь"
+                              onClick={() => removeDepMut.mutate(dep.depEventId)}
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ));
+                })()}
               </div>
             ) : (
               <p className="text-xs text-slate-400">Нет связей</p>
