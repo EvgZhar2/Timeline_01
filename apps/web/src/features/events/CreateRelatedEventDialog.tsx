@@ -113,35 +113,8 @@ export function CreateRelatedEventDialog({
     >
       <div className="space-y-4">
         <p className="text-sm text-slate-500">
-          Будет создано новое событие и связана с &laquo;{sourceEventName}&raquo;
+          Будет создано новое событие и связано с &laquo;{sourceEventName}&raquo;
         </p>
-
-        {/* Connection type */}
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium text-slate-700">Тип связи</legend>
-          <div className="flex flex-wrap gap-2">
-            {DEPENDENCY_TYPES.map((t) => (
-              <label
-                key={t}
-                className={`flex cursor-pointer items-center gap-1.5 rounded border px-2.5 py-1.5 text-sm transition-colors ${
-                  connectionType === t
-                    ? "border-blue-500 bg-blue-50 text-blue-700"
-                    : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="connectionType"
-                  value={t}
-                  checked={connectionType === t}
-                  onChange={() => setConnectionType(t)}
-                  className="sr-only"
-                />
-                {dependencyTypeLabel(t, false)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
 
         {/* Name */}
         <label className="block text-sm">
@@ -173,6 +146,38 @@ export function CreateRelatedEventDialog({
               placeholder="ДД.ММ.ГГГГ"
             />
           </div>
+        </div>
+
+        {/* Connection type */}
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium text-slate-700">Тип связи</legend>
+          <div className="flex flex-wrap gap-2">
+            {DEPENDENCY_TYPES.map((t) => (
+              <label
+                key={t}
+                className={`flex cursor-pointer items-center gap-1.5 rounded border px-2.5 py-1.5 text-sm transition-colors ${
+                  connectionType === t
+                    ? "border-blue-500 bg-blue-50 text-blue-700"
+                    : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="connectionType"
+                  value={t}
+                  checked={connectionType === t}
+                  onChange={() => setConnectionType(t)}
+                  className="sr-only"
+                />
+                {dependencyTypeLabel(t, false)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {/* Preview */}
+        <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+          &laquo;{sourceEventName}&raquo; {dependencyTypeLabel(connectionType, false).toLowerCase()} &laquo;{name || "..."}&raquo;
         </div>
       </div>
     </Dialog>
