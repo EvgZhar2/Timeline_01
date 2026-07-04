@@ -1,4 +1,4 @@
-import { boolean, date, integer, pgTable, serial, text, timestamp, uniqueIndex, primaryKey, varchar } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, integer, pgTable, serial, text, timestamp, uniqueIndex, primaryKey, varchar } from "drizzle-orm/pg-core";
 
 // ── Multi-user / Data Area tables ──
 
@@ -269,6 +269,120 @@ export const appSettings = pgTable("AppSettings", {
   value: text("Value").notNull(),
   isSecret: boolean("IsSecret").notNull().default(false),
   updatedAt: timestamp("UpdatedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// ── Sync / Offline tables ──
+
+export const syncSessionTable = pgTable("SyncSession", {
+  id: serial("Id").primaryKey(),
+  userId: integer("UserId")
+    .notNull()
+    .references(() => sysUserTable.id, { onDelete: "cascade" }),
+  dataAreaId: integer("DataAreaId")
+    .notNull()
+    .references(() => sysDataAreaTable.id),
+  status: varchar("Status", { length: 20 }).notNull().default("pending"),
+  clientTimeDelta: bigint("ClientTimeDelta", { mode: "number" }).notNull().default(0),
+  clientTimestamp: bigint("ClientTimestamp", { mode: "number" }),
+  syncedAt: timestamp("SyncedAt", { withTimezone: true }),
+  createdAt: timestamp("CreatedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const syncTransitEvents = pgTable("SyncTransitEvents", {
+  id: serial("Id").primaryKey(),
+  sessionId: integer("SessionId")
+    .notNull()
+    .references(() => syncSessionTable.id, { onDelete: "cascade" }),
+  clientId: integer("ClientId").notNull(),
+  serverId: integer("ServerId"),
+  dataAreaId: integer("DataAreaId").notNull().references(() => sysDataAreaTable.id),
+  operation: varchar("Operation", { length: 10 }).notNull(),
+  payload: text("Payload").notNull(),
+  createdAt: timestamp("CreatedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const syncTransitTimelines = pgTable("SyncTransitTimelines", {
+  id: serial("Id").primaryKey(),
+  sessionId: integer("SessionId")
+    .notNull()
+    .references(() => syncSessionTable.id, { onDelete: "cascade" }),
+  clientId: integer("ClientId").notNull(),
+  serverId: integer("ServerId"),
+  dataAreaId: integer("DataAreaId").notNull().references(() => sysDataAreaTable.id),
+  operation: varchar("Operation", { length: 10 }).notNull(),
+  payload: text("Payload").notNull(),
+  createdAt: timestamp("CreatedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const syncTransitTags = pgTable("SyncTransitTags", {
+  id: serial("Id").primaryKey(),
+  sessionId: integer("SessionId")
+    .notNull()
+    .references(() => syncSessionTable.id, { onDelete: "cascade" }),
+  clientId: integer("ClientId").notNull(),
+  serverId: integer("ServerId"),
+  dataAreaId: integer("DataAreaId").notNull().references(() => sysDataAreaTable.id),
+  operation: varchar("Operation", { length: 10 }).notNull(),
+  payload: text("Payload").notNull(),
+  createdAt: timestamp("CreatedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const syncTransitDeps = pgTable("SyncTransitDeps", {
+  id: serial("Id").primaryKey(),
+  sessionId: integer("SessionId")
+    .notNull()
+    .references(() => syncSessionTable.id, { onDelete: "cascade" }),
+  clientId: integer("ClientId").notNull(),
+  serverId: integer("ServerId"),
+  clientEventId: integer("ClientEventId").notNull(),
+  clientDepEventId: integer("ClientDepEventId").notNull(),
+  dataAreaId: integer("DataAreaId").notNull().references(() => sysDataAreaTable.id),
+  operation: varchar("Operation", { length: 10 }).notNull(),
+  payload: text("Payload").notNull(),
+  createdAt: timestamp("CreatedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const syncTransitDocs = pgTable("SyncTransitDocs", {
+  id: serial("Id").primaryKey(),
+  sessionId: integer("SessionId")
+    .notNull()
+    .references(() => syncSessionTable.id, { onDelete: "cascade" }),
+  clientId: integer("ClientId").notNull(),
+  serverId: integer("ServerId"),
+  clientEventId: integer("ClientEventId"),
+  dataAreaId: integer("DataAreaId").notNull().references(() => sysDataAreaTable.id),
+  operation: varchar("Operation", { length: 10 }).notNull(),
+  payload: text("Payload").notNull(),
+  createdAt: timestamp("CreatedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const syncTransitTagLinks = pgTable("SyncTransitTagLinks", {
+  id: serial("Id").primaryKey(),
+  sessionId: integer("SessionId")
+    .notNull()
+    .references(() => syncSessionTable.id, { onDelete: "cascade" }),
+  clientId: integer("ClientId").notNull(),
+  serverId: integer("ServerId"),
+  clientEventId: integer("ClientEventId"),
+  clientTagId: integer("ClientTagId"),
+  dataAreaId: integer("DataAreaId").notNull().references(() => sysDataAreaTable.id),
+  operation: varchar("Operation", { length: 10 }).notNull(),
+  payload: text("Payload").notNull(),
+  createdAt: timestamp("CreatedAt", { withTimezone: true })
     .notNull()
     .defaultNow(),
 });

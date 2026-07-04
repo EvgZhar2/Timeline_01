@@ -1,6 +1,6 @@
 {
-  "id": "09f40456-4fe6-4181-9559-0705e7765fc4",
-  "prevId": "a3f3c0b9-030c-4ea6-be74-2410e6a27e16",
+  "id": "30070bcf-25a4-41d9-a305-4fc567402247",
+  "prevId": "09f40456-4fe6-4181-9559-0705e7765fc4",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -485,6 +485,661 @@
         "EventTimelineLink_DataAreaId_SysDataAreaTable_Id_fk": {
           "name": "EventTimelineLink_DataAreaId_SysDataAreaTable_Id_fk",
           "tableFrom": "EventTimelineLink",
+          "tableTo": "SysDataAreaTable",
+          "columnsFrom": [
+            "DataAreaId"
+          ],
+          "columnsTo": [
+            "Id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.SyncSession": {
+      "name": "SyncSession",
+      "schema": "",
+      "columns": {
+        "Id": {
+          "name": "Id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "UserId": {
+          "name": "UserId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "DataAreaId": {
+          "name": "DataAreaId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "Status": {
+          "name": "Status",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "ClientTimeDelta": {
+          "name": "ClientTimeDelta",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "ClientTimestamp": {
+          "name": "ClientTimestamp",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "SyncedAt": {
+          "name": "SyncedAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "CreatedAt": {
+          "name": "CreatedAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "SyncSession_UserId_SysUserTable_Id_fk": {
+          "name": "SyncSession_UserId_SysUserTable_Id_fk",
+          "tableFrom": "SyncSession",
+          "tableTo": "SysUserTable",
+          "columnsFrom": [
+            "UserId"
+          ],
+          "columnsTo": [
+            "Id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "SyncSession_DataAreaId_SysDataAreaTable_Id_fk": {
+          "name": "SyncSession_DataAreaId_SysDataAreaTable_Id_fk",
+          "tableFrom": "SyncSession",
+          "tableTo": "SysDataAreaTable",
+          "columnsFrom": [
+            "DataAreaId"
+          ],
+          "columnsTo": [
+            "Id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.SyncTransitDeps": {
+      "name": "SyncTransitDeps",
+      "schema": "",
+      "columns": {
+        "Id": {
+          "name": "Id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "SessionId": {
+          "name": "SessionId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ClientId": {
+          "name": "ClientId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ServerId": {
+          "name": "ServerId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ClientEventId": {
+          "name": "ClientEventId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ClientDepEventId": {
+          "name": "ClientDepEventId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "DataAreaId": {
+          "name": "DataAreaId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "Operation": {
+          "name": "Operation",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "Payload": {
+          "name": "Payload",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "CreatedAt": {
+          "name": "CreatedAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "SyncTransitDeps_SessionId_SyncSession_Id_fk": {
+          "name": "SyncTransitDeps_SessionId_SyncSession_Id_fk",
+          "tableFrom": "SyncTransitDeps",
+          "tableTo": "SyncSession",
+          "columnsFrom": [
+            "SessionId"
+          ],
+          "columnsTo": [
+            "Id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "SyncTransitDeps_DataAreaId_SysDataAreaTable_Id_fk": {
+          "name": "SyncTransitDeps_DataAreaId_SysDataAreaTable_Id_fk",
+          "tableFrom": "SyncTransitDeps",
+          "tableTo": "SysDataAreaTable",
+          "columnsFrom": [
+            "DataAreaId"
+          ],
+          "columnsTo": [
+            "Id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.SyncTransitDocs": {
+      "name": "SyncTransitDocs",
+      "schema": "",
+      "columns": {
+        "Id": {
+          "name": "Id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "SessionId": {
+          "name": "SessionId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ClientId": {
+          "name": "ClientId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ServerId": {
+          "name": "ServerId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ClientEventId": {
+          "name": "ClientEventId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "DataAreaId": {
+          "name": "DataAreaId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "Operation": {
+          "name": "Operation",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "Payload": {
+          "name": "Payload",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "CreatedAt": {
+          "name": "CreatedAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "SyncTransitDocs_SessionId_SyncSession_Id_fk": {
+          "name": "SyncTransitDocs_SessionId_SyncSession_Id_fk",
+          "tableFrom": "SyncTransitDocs",
+          "tableTo": "SyncSession",
+          "columnsFrom": [
+            "SessionId"
+          ],
+          "columnsTo": [
+            "Id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "SyncTransitDocs_DataAreaId_SysDataAreaTable_Id_fk": {
+          "name": "SyncTransitDocs_DataAreaId_SysDataAreaTable_Id_fk",
+          "tableFrom": "SyncTransitDocs",
+          "tableTo": "SysDataAreaTable",
+          "columnsFrom": [
+            "DataAreaId"
+          ],
+          "columnsTo": [
+            "Id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.SyncTransitEvents": {
+      "name": "SyncTransitEvents",
+      "schema": "",
+      "columns": {
+        "Id": {
+          "name": "Id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "SessionId": {
+          "name": "SessionId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ClientId": {
+          "name": "ClientId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ServerId": {
+          "name": "ServerId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "DataAreaId": {
+          "name": "DataAreaId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "Operation": {
+          "name": "Operation",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "Payload": {
+          "name": "Payload",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "CreatedAt": {
+          "name": "CreatedAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "SyncTransitEvents_SessionId_SyncSession_Id_fk": {
+          "name": "SyncTransitEvents_SessionId_SyncSession_Id_fk",
+          "tableFrom": "SyncTransitEvents",
+          "tableTo": "SyncSession",
+          "columnsFrom": [
+            "SessionId"
+          ],
+          "columnsTo": [
+            "Id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "SyncTransitEvents_DataAreaId_SysDataAreaTable_Id_fk": {
+          "name": "SyncTransitEvents_DataAreaId_SysDataAreaTable_Id_fk",
+          "tableFrom": "SyncTransitEvents",
+          "tableTo": "SysDataAreaTable",
+          "columnsFrom": [
+            "DataAreaId"
+          ],
+          "columnsTo": [
+            "Id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.SyncTransitTagLinks": {
+      "name": "SyncTransitTagLinks",
+      "schema": "",
+      "columns": {
+        "Id": {
+          "name": "Id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "SessionId": {
+          "name": "SessionId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ClientId": {
+          "name": "ClientId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ServerId": {
+          "name": "ServerId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ClientEventId": {
+          "name": "ClientEventId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ClientTagId": {
+          "name": "ClientTagId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "DataAreaId": {
+          "name": "DataAreaId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "Operation": {
+          "name": "Operation",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "Payload": {
+          "name": "Payload",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "CreatedAt": {
+          "name": "CreatedAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "SyncTransitTagLinks_SessionId_SyncSession_Id_fk": {
+          "name": "SyncTransitTagLinks_SessionId_SyncSession_Id_fk",
+          "tableFrom": "SyncTransitTagLinks",
+          "tableTo": "SyncSession",
+          "columnsFrom": [
+            "SessionId"
+          ],
+          "columnsTo": [
+            "Id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "SyncTransitTagLinks_DataAreaId_SysDataAreaTable_Id_fk": {
+          "name": "SyncTransitTagLinks_DataAreaId_SysDataAreaTable_Id_fk",
+          "tableFrom": "SyncTransitTagLinks",
+          "tableTo": "SysDataAreaTable",
+          "columnsFrom": [
+            "DataAreaId"
+          ],
+          "columnsTo": [
+            "Id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.SyncTransitTags": {
+      "name": "SyncTransitTags",
+      "schema": "",
+      "columns": {
+        "Id": {
+          "name": "Id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "SessionId": {
+          "name": "SessionId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ClientId": {
+          "name": "ClientId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ServerId": {
+          "name": "ServerId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "DataAreaId": {
+          "name": "DataAreaId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "Operation": {
+          "name": "Operation",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "Payload": {
+          "name": "Payload",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "CreatedAt": {
+          "name": "CreatedAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "SyncTransitTags_SessionId_SyncSession_Id_fk": {
+          "name": "SyncTransitTags_SessionId_SyncSession_Id_fk",
+          "tableFrom": "SyncTransitTags",
+          "tableTo": "SyncSession",
+          "columnsFrom": [
+            "SessionId"
+          ],
+          "columnsTo": [
+            "Id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "SyncTransitTags_DataAreaId_SysDataAreaTable_Id_fk": {
+          "name": "SyncTransitTags_DataAreaId_SysDataAreaTable_Id_fk",
+          "tableFrom": "SyncTransitTags",
+          "tableTo": "SysDataAreaTable",
+          "columnsFrom": [
+            "DataAreaId"
+          ],
+          "columnsTo": [
+            "Id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.SyncTransitTimelines": {
+      "name": "SyncTransitTimelines",
+      "schema": "",
+      "columns": {
+        "Id": {
+          "name": "Id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "SessionId": {
+          "name": "SessionId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ClientId": {
+          "name": "ClientId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ServerId": {
+          "name": "ServerId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "DataAreaId": {
+          "name": "DataAreaId",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "Operation": {
+          "name": "Operation",
+          "type": "varchar(10)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "Payload": {
+          "name": "Payload",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "CreatedAt": {
+          "name": "CreatedAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "SyncTransitTimelines_SessionId_SyncSession_Id_fk": {
+          "name": "SyncTransitTimelines_SessionId_SyncSession_Id_fk",
+          "tableFrom": "SyncTransitTimelines",
+          "tableTo": "SyncSession",
+          "columnsFrom": [
+            "SessionId"
+          ],
+          "columnsTo": [
+            "Id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "SyncTransitTimelines_DataAreaId_SysDataAreaTable_Id_fk": {
+          "name": "SyncTransitTimelines_DataAreaId_SysDataAreaTable_Id_fk",
+          "tableFrom": "SyncTransitTimelines",
           "tableTo": "SysDataAreaTable",
           "columnsFrom": [
             "DataAreaId"

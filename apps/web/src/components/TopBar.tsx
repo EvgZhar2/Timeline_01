@@ -4,6 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import { api } from "@/api/client";
 import { TooltipButton } from "@/components/TooltipButton";
 import { cn } from "@/lib/utils";
+import { SyncButton } from "@/features/sync/SyncButton";
 
 interface TopBarProps {
   onTimelines: () => void;
@@ -107,6 +108,7 @@ export function TopBar({ onTimelines, onAddEvent, onSettings, onSearch, onProfil
           </span>
         )}
       </button>
+      <SyncButton />
       <TooltipButton
         label="Временные шкалы"
         onClick={onTimelines}

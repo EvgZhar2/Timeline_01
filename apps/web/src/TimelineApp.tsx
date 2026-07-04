@@ -10,6 +10,8 @@ import { TimelinesSheet } from "./features/timelines/TimelinesSheet";
 import { TimelineCanvas } from "./features/timeline/TimelineCanvas";
 import { TagSearch } from "./features/tags/TagSearch";
 import { FilterBar } from "./features/tags/FilterBar";
+import { SyncErrorDialog } from "./features/sync/SyncErrorDialog";
+import { sync, getPendingCount, initFromServer } from "@/services/syncService";
 import { useAuth } from "./auth/AuthContext";
 import { toDate } from "@timeline/shared";
 import type { TimelineDto } from "@timeline/shared";
@@ -18,7 +20,7 @@ import type { ViewRange } from "./features/timeline/timeScale";
 
 export function TimelineApp() {
   const qc = useQueryClient();
-  const { setSettings } = useAuth();
+  const { currentDataAreaId, setSettings } = useAuth();
   const [timelinesOpen, setTimelinesOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -172,6 +174,42 @@ export function TimelineApp() {
       if (w >= 15 && w <= 60) setGridWidth(w);
     }
   }, [settings]);
+
+  // Offline/PWA: init from server on first load
+  const prevAreaRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!currentDataAreaId) return;
+    if (prevAreaRef.current === currentDataAreaId) return;
+    prevAreaRef.current = currentDataAreaId;
+
+    // Check if PWA or online-first load
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches;
+    if (isStandalone || navigator.onLine) {
+      initFromServer(currentDataAreaId);
+    }
+  }, [currentDataAreaId]);
+
+  // Auto-sync on app close
+  useEffect(() => {
+    const handleBeforeUnload = async () => {
+      const cnt = await getPendingCount();
+      if (cnt > 0 && navigator.onLine && currentDataAreaId) {
+        // Fire-and-forget: attempt sync on close
+        sync(currentDataAreaId);
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [currentDataAreaId]);
+
+  // Sync on online event
+  useEffect(() => {
+    const handleOnline = () => {
+      if (currentDataAreaId) sync(currentDataAreaId);
+    };
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, [currentDataAreaId]);
 
   // Save tag filters on change (after initial load)
   useEffect(() => {
@@ -503,6 +541,7 @@ export function TimelineApp() {
           filterState={{ tagFilterIds, tagFilterMode, textSearchQuery, textSearchMode, viewRange, visibleTimelineIds }}
         />
       )}
+      <SyncErrorDialog />
     </div>
   );
 }
