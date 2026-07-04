@@ -65,35 +65,47 @@ export function formatTick(ms: number, stepMs: number): string {
   }
 }
 
-export function generateTicks(range: ViewRange, width: number): { x: number; label: string }[] {
+export function computeStepMs(range: ViewRange): number {
   const spanMs = range.endMs - range.startMs;
   const dayMs = 24 * 60 * 60 * 1000;
   const yearMs = 365.25 * dayMs;
   const monthMs = 30 * dayMs;
   const spanYears = spanMs / yearMs;
 
-  let stepMs: number;
-  if (spanYears > 10000) stepMs = 1000 * yearMs;
-  else if (spanYears > 5000) stepMs = 500 * yearMs;
-  else if (spanYears > 2000) stepMs = 200 * yearMs;
-  else if (spanYears > 1000) stepMs = 100 * yearMs;
-  else if (spanYears > 500) stepMs = 50 * yearMs;
-  else if (spanYears > 200) stepMs = 20 * yearMs;
-  else if (spanYears > 100) stepMs = 10 * yearMs;
-  else if (spanYears > 50) stepMs = 5 * yearMs;
-  else if (spanYears > 20) stepMs = 2 * yearMs;
-  else if (spanYears > 10) stepMs = 1 * yearMs;
-  else if (spanYears > 5) stepMs = 6 * monthMs;
-  else if (spanYears > 2) stepMs = 3 * monthMs;
-  else if (spanYears > 1) stepMs = 1 * monthMs;
-  else if (spanYears > 0.5) stepMs = 14 * dayMs;
-  else if (spanYears > 0.2) stepMs = 7 * dayMs;
-  else stepMs = 1 * dayMs;
+  if (spanYears > 10000) return 1000 * yearMs;
+  if (spanYears > 5000) return 500 * yearMs;
+  if (spanYears > 2000) return 200 * yearMs;
+  if (spanYears > 1000) return 100 * yearMs;
+  if (spanYears > 500) return 50 * yearMs;
+  if (spanYears > 200) return 20 * yearMs;
+  if (spanYears > 100) return 10 * yearMs;
+  if (spanYears > 50) return 5 * yearMs;
+  if (spanYears > 20) return 2 * yearMs;
+  if (spanYears > 10) return 1 * yearMs;
+  if (spanYears > 5) return 6 * monthMs;
+  if (spanYears > 2) return 3 * monthMs;
+  return 1 * monthMs;
+}
+
+export function computeMinSpanMs(minScaleMonths: number): number {
+  const dayMs = 24 * 60 * 60 * 1000;
+  const yearMs = 365.25 * dayMs;
+
+  if (minScaleMonths <= 1) return 1 * yearMs;
+  if (minScaleMonths <= 3) return 2 * yearMs;
+  if (minScaleMonths <= 6) return 5 * yearMs;
+  return 10 * yearMs;
+}
+
+export function generateTicks(range: ViewRange, width: number): { x: number; label: string }[] {
+  const stepMs = computeStepMs(range);
+  const dayMs = 24 * 60 * 60 * 1000;
+  const yearMs = 365.25 * dayMs;
+  const monthMs = 30 * dayMs;
 
   const ticks: { x: number; label: string }[] = [];
 
   if (stepMs >= monthMs * 0.9 && stepMs < yearMs * 0.9) {
-    // Month-level stepping: iterate by calendar months to avoid drift
     const d = new Date(range.startMs);
     d.setUTCDate(1);
     d.setUTCHours(0, 0, 0, 0);

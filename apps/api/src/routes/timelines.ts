@@ -10,6 +10,7 @@ import { timelineTable } from "../db/schema.js";
 import * as svc from "../services/timelinesService.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { checkPermission, getCurrentDataAreaId, getAllowedDataAreaIds } from "../services/permissionService.js";
+import { getSettings } from "../services/settings/settingsService.js";
 
 export const timelinesRouter = Router();
 
@@ -21,6 +22,16 @@ timelinesRouter.get("/", authenticate, async (req, res, next) => {
       return;
     }
     res.json(await svc.listTimelines(req.user!.userId, allowedIds));
+  } catch (e) {
+    next(e);
+  }
+});
+
+timelinesRouter.get("/config", authenticate, async (_req, res, next) => {
+  try {
+    const settings = await getSettings();
+    const minScaleMonths = parseInt(settings.TIMELINE_MIN_SCALE_MONTHS as string, 10) || 1;
+    res.json({ minScaleMonths: Math.max(1, Math.min(12, minScaleMonths)) });
   } catch (e) {
     next(e);
   }

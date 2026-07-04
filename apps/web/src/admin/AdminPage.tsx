@@ -6,7 +6,7 @@ import { TooltipButton } from "@/components/TooltipButton";
 import { api } from "@/api/client";
 import type { CreateUserRequest } from "@timeline/shared";
 
-type Tab = "users" | "data-areas" | "smtp" | "ai";
+type Tab = "users" | "data-areas" | "smtp" | "ai" | "system";
 
 function Checkbox({
   checked,
@@ -855,6 +855,86 @@ function AiTab() {
   );
 }
 
+function SystemTab() {
+  const qc = useQueryClient();
+  const { data, isLoading } = useQuery({
+    queryKey: ["admin", "settings"],
+    queryFn: () => api.admin.settings.get(),
+  });
+
+  const [form, setForm] = useState({ TIMELINE_MIN_SCALE_MONTHS: "1" });
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (data?.settings) {
+      const s = data.settings;
+      setForm({
+        TIMELINE_MIN_SCALE_MONTHS: typeof s.TIMELINE_MIN_SCALE_MONTHS === "string" ? s.TIMELINE_MIN_SCALE_MONTHS : "1",
+      });
+    }
+  }, [data]);
+
+  const handleSave = async () => {
+    setError("");
+    setSaved(false);
+    const val = parseInt(form.TIMELINE_MIN_SCALE_MONTHS, 10);
+    if (isNaN(val) || val < 1 || val > 12) {
+      setError("Значение должно быть от 1 до 12");
+      return;
+    }
+    try {
+      await api.admin.settings.put({
+        TIMELINE_MIN_SCALE_MONTHS: String(val),
+      });
+      setSaved(true);
+      qc.invalidateQueries({ queryKey: ["admin", "settings"] });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Ошибка сохранения");
+    }
+  };
+
+  if (isLoading) return <div className="p-4 text-slate-400">Загрузка...</div>;
+
+  return (
+    <div className="space-y-4">
+      <p className="text-xs font-medium text-slate-500">Системные параметры</p>
+
+      {error && (
+        <div className="rounded bg-red-50 p-2 text-xs text-red-600">{error}</div>
+      )}
+
+      {saved && (
+        <div className="rounded bg-green-50 p-2 text-xs text-green-700">Настройки сохранены</div>
+      )}
+
+      <label className="block text-sm">
+        Минимальная шкала деления таймлайна (месяцев)
+        <input
+          className="mt-1 w-32 rounded border px-2 py-1 text-sm"
+          type="number"
+          min={1}
+          max={12}
+          value={form.TIMELINE_MIN_SCALE_MONTHS}
+          onChange={(e) => setForm({ ...form, TIMELINE_MIN_SCALE_MONTHS: e.target.value })}
+          placeholder="1"
+        />
+        <span className="ml-2 text-xs text-slate-400">
+          1 — до месяца, 3 — до квартала, 6 — до полугодия, 12 — до года
+        </span>
+      </label>
+
+      <TooltipButton
+        label="Сохранить настройки"
+        onClick={handleSave}
+        className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
+      >
+        <Save size={16} className="mr-1 inline" /> Сохранить
+      </TooltipButton>
+    </div>
+  );
+}
+
 export function AdminPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("users");
@@ -864,6 +944,7 @@ export function AdminPage() {
     { key: "data-areas", label: "Области данных" },
     { key: "smtp", label: "SMTP / Почта" },
     { key: "ai", label: "AI-помощник" },
+    { key: "system", label: "Системные параметры" },
   ];
 
   return (
@@ -896,7 +977,7 @@ export function AdminPage() {
         </div>
 
         <div className="rounded-b-lg bg-white p-4 shadow-sm">
-          {tab === "users" ? <UsersTab /> : tab === "data-areas" ? <DataAreasTab /> : tab === "smtp" ? <SmtpTab /> : <AiTab />}
+          {tab === "users" ? <UsersTab /> : tab === "data-areas" ? <DataAreasTab /> : tab === "smtp" ? <SmtpTab /> : tab === "ai" ? <AiTab /> : <SystemTab />}
         </div>
       </div>
     </div>

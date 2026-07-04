@@ -137,6 +137,7 @@ export const api = {
   },
   timelines: {
     list: () => request<TimelineDto[]>("/api/timelines"),
+    config: () => request<{ minScaleMonths: number }>("/api/timelines/config"),
     create: (body: { name: string; description?: string }) =>
       request<TimelineDto>("/api/timelines", { method: "POST", body: JSON.stringify(body) }),
     update: (id: number, body: { name?: string; description?: string; iconUrl?: string | null }) =>

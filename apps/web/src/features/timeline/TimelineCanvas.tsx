@@ -8,6 +8,7 @@ import { ZoomControls } from "./ZoomControls";
 import { MarkdownView } from "@/components/MarkdownView";
 import {
   computeInitialRange,
+  computeMinSpanMs,
   generateTicks,
   xForTime,
   timeForX,
@@ -69,6 +70,11 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
     queryKey: ["events"],
     queryFn: () => api.events.list(),
   });
+  const { data: timelineConfig } = useQuery({
+    queryKey: ["timeline-config"],
+    queryFn: api.timelines.config,
+    staleTime: Infinity,
+  });
 
   const connectedEventIds = useMemo(() => {
     if (hovered === null || !highlightDependencies) return new Set<number>();
@@ -123,13 +129,17 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
     };
   }, []);
 
+  const minScaleMonths = timelineConfig?.minScaleMonths ?? 1;
+  const minSpanMs = computeMinSpanMs(minScaleMonths);
+
   const onWheel = (e: React.WheelEvent) => {
     e.preventDefault();
     const span = effectiveRange.endMs - effectiveRange.startMs;
     const factor = e.shiftKey || e.ctrlKey ? (e.deltaY > 0 ? 1.15 : 1 / 1.15) : 1;
     if (factor !== 1) {
+      const newSpan = span * factor;
+      if (newSpan < minSpanMs) return;
       const center = (effectiveRange.startMs + effectiveRange.endMs) / 2;
-      const newSpan = Math.max(span * factor, 30 * 24 * 60 * 60 * 1000);
       setRange({
         startMs: center - newSpan / 2,
         endMs: center + newSpan / 2,
@@ -146,12 +156,12 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
   const ticks = generateTicks(effectiveRange, innerW);
 
   const zoomFactor = 1.3;
-  const minSpanMs = 30 * 24 * 60 * 60 * 1000;
 
   const handleZoomIn = () => {
     const span = effectiveRange.endMs - effectiveRange.startMs;
+    const newSpan = span / zoomFactor;
+    if (newSpan < minSpanMs) return;
     const center = (effectiveRange.startMs + effectiveRange.endMs) / 2;
-    const newSpan = Math.max(span / zoomFactor, minSpanMs);
     setRange({ startMs: center - newSpan / 2, endMs: center + newSpan / 2 });
   };
 
@@ -262,7 +272,8 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
           const scale = dist / pinchRef.current.dist;
           const { centerMs } = pinchRef.current;
           const spanMs = effectiveRange.endMs - effectiveRange.startMs;
-          const newSpanMs = Math.max(spanMs / scale, 30 * 24 * 60 * 60 * 1000);
+          const newSpanMs = spanMs / scale;
+          if (newSpanMs < minSpanMs) return;
           setRange({
             startMs: centerMs - (centerMs - effectiveRange.startMs) * (newSpanMs / spanMs),
             endMs: centerMs + (effectiveRange.endMs - centerMs) * (newSpanMs / spanMs),
@@ -1059,6 +1070,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
         onZoomOut={handleZoomOut}
         onScrollBack={handleScrollBack}
         onScrollForward={handleScrollForward}
+        zoomInDisabled={effectiveRange.endMs - effectiveRange.startMs <= minSpanMs}
       />
     </div>
   );
