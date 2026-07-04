@@ -57,6 +57,15 @@ packages/shared/ Zod-схемы, TypeScript-типы, утилиты дат
 - `noUnusedLocals: true`, `noUnusedParameters: true` в tsconfig
 - React Query `staleTime: 30_000` мс
 
+### PWA / Offline синхронизация
+- **Dexie.js** для локального хранения данных в IndexedDB
+- **Service Worker** через `vite-plugin-pwa` (cache-first для статики)
+- **Синхронизация:** push → apply → pull (3 транзакции на сервере)
+- **Конфликты:** владелец DataArea побеждает, иначе last-write-wins
+- **Кнопка синхронизации** в TopBar с индикатором pending-изменений
+- **Автосинхронизация** при `beforeunload` и `online`-событии
+- **Подробнее:** `docs/PWA-OFFLINE-SYNC.md`
+
 ### Shared
 - Единый источник истины для типов и схем API + Web
 - Даты: UI — `ДД.ММ.ГГГГ`, хранение — ISO `YYYY-MM-DD`.
@@ -93,6 +102,10 @@ packages/shared/ Zod-схемы, TypeScript-типы, утилиты дат
 ## Остаточные артефакты
 
 - Файл `.cursor/plans/timeline_mvp_build_941c1233.plan.md` — исторический план, может не совпадать с текущим кодом
+
+## Офлайн-синхронизация (PWA)
+
+- `docs/PWA-OFFLINE-SYNC.md` — полное описание архитектуры офлайн-синхронизации: транзитные таблицы, конфликты, временные ID, API-эндпоинты, клиентское хранилище Dexie.js. Читать перед изменениями в синхронизации.
 
 ## Аудиты и отчёты
 

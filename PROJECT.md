@@ -18,7 +18,9 @@ Monorepo (npm workspaces). Two apps: `api` (backend) and `web` (frontend). Share
 │   │   │   │   ├── timelines.ts # /api/timelines/*
 │   │   │   │   ├── tags.ts      # /api/tags/*
 │   │   │   │   ├── documents.ts # /api/documents/*
-│   │   │   │   └── settings.ts  # /api/settings/*
+│   │   │   │   ├── settings.ts  # /api/settings/*
+│   │   │   │   ├── sharing.ts   # /api/sharing/*
+│   │   │   │   └── sync.ts      # /api/sync/* (PWA offline sync)
 │   │   │   └── services/
 │   │   │       ├── auth/
 │   │   │       │   ├── jwt.ts         # JWT sign/verify (HS256, 7-day expiry)
@@ -43,13 +45,21 @@ Monorepo (npm workspaces). Two apps: `api` (backend) and `web` (frontend). Share
 │   │   │       └── errorHandler.ts
 │   │   ├── drizzle/         # Migration files (generated)
 │   │   └── drizzle.config.ts
-│   └── web/          # React 19 + Vite + Tailwind + Radix UI
+│   └── web/          # React 19 + Vite + Tailwind + Radix UI (PWA)
+│       ├── public/
+│       │   ├── icon-192.svg  # PWA icon placeholder
+│       │   └── logo.jpeg
 │       └── src/
 │           ├── auth/          # Login, Register, VerifyEmail, ForgotPassword, ResetPassword, OAuthCallback pages
 │           ├── admin/         # Admin panel
 │           ├── components/    # Reusable UI components
-│           ├── features/      # Feature modules (events, timelines, tags, settings, eventGrid)
-│           │   └── eventGrid/ # Table view (EventGrid + EventDetailPanel + AttachmentsPanel)
+│           ├── db/            # Dexie.js offline database schema
+│           │   └── offlineDb.ts
+│           ├── features/      # Feature modules (events, timelines, tags, settings, eventGrid, sync)
+│           │   ├── eventGrid/ # Table view (EventGrid + EventDetailPanel + AttachmentsPanel)
+│           │   └── sync/      # Sync UI (SyncButton, SyncErrorDialog)
+│           ├── services/      # Client-side services
+│           │   └── syncService.ts  # Offline sync orchestration
 │           └── api/           # API client
 ├── packages/
 │   └── shared/       # Shared types, Zod schemas, date utils
@@ -68,6 +78,7 @@ Monorepo (npm workspaces). Two apps: `api` (backend) and `web` (frontend). Share
 ## Database
 - **Engine:** PostgreSQL 17 (via `pg` + Drizzle ORM)
 - **Tables:** `SysDataAreaTable`, `SysUserTable` (includes email/reset token fields), `SysUserDataArea`, `SysUserSettingsTable`, `SysExternalLogin` (OAuth account links), `SysCounterTable`, `TimelineTable`, `EventTable`, `EventTimelineLink`, `TagTable`, `TagEventLink`, `DocumentTable`, `DocumentEventLink`, `UserPreferences`, `AppSettings`
+- **Sync tables:** `SyncSession`, `SyncTransitEvents`, `SyncTransitTimelines`, `SyncTransitTags`, `SyncTransitDeps`, `SyncTransitDocs`, `SyncTransitTagLinks`
 - **Location:** Docker container, data in `data/pgdata/` (bind mount)
 - **Config:** `DATABASE_URL` env var (`postgresql://timeline:password@localhost:5432/timeline` by default)
 - **Git:** `data/` is in `.gitignore` — database files not committed
@@ -160,6 +171,17 @@ Monorepo (npm workspaces). Two apps: `api` (backend) and `web` (frontend). Share
 |----------|--------|------------|-------------|
 | `/` | GET | Yes | Получить UI-настройки (viewMode, ширина грида, фильтры, lastEditedEventId) |
 | `/` | PUT | Yes | Сохранить UI-настройки |
+
+### Sync / Offline (`/api/sync`)
+
+Требуется JWT-аутентификация. Используется PWA для офлайн-синхронизации.
+
+| Endpoint | Method | Permission | Description |
+|----------|--------|------------|-------------|
+| `/push` | POST | `canCreate` | Загрузить изменения клиента в транзитные таблицы, валидация. Возвращает `syncSessionId` + маппинг `clientId → serverId` |
+| `/apply` | POST | — | Применить транзитные изменения в основные таблицы (маппинг временных ID) |
+| `/pull` | POST | `canRead` | Получить изменения на сервере после `lastSyncTime` |
+| `/full` | POST | `canRead` | Полная выгрузка всех данных DataArea для сброса клиента |
 
 ## Agent instructions
 
