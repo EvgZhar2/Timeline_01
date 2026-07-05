@@ -13,10 +13,8 @@ export function errorHandler(
   }
   if (err instanceof Error) {
     console.error(err);
-    const causeMessage = (err as { cause?: Error }).cause?.message;
     res.status(500).json({
-      error: err.message || "Внутренняя ошибка сервера",
-      ...(causeMessage ? { cause: causeMessage } : {}),
+      error: process.env.NODE_ENV === "production" ? "Внутренняя ошибка сервера" : err.message,
     });
     return;
   }
