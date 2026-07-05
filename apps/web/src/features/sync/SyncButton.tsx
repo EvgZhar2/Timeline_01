@@ -23,10 +23,13 @@ export function SyncButton() {
   const isSyncing = status.type === "syncing";
   const isError = status.type === "error";
   const isOffline = status.type === "offline";
+  const isIdle = status.type === "idle" && pending === 0;
 
   const handleSync = () => {
     if (currentDataAreaId) sync(currentDataAreaId);
   };
+
+  if (isIdle) return null;
 
   if (isSyncing) {
     return (
