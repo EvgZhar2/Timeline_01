@@ -114,7 +114,7 @@ eventsRouter.put("/:id", authenticate, async (req, res, next) => {
             .from(timelineTable)
             .where(eq(timelineTable.id, timelineId))
             .limit(1);
-          if (tl?.dataAreaId && !(await checkPermission(req.user!.userId, tl.dataAreaId, "canCreate"))) {
+          if (tl?.dataAreaId && !(await checkPermission(req.user!.userId, tl.dataAreaId, "canCreate")) && !(await checkPermission(req.user!.userId, existing.dataAreaId, "canUpdate"))) {
             res.status(403).json({ error: `Нет права на привязку к таймлайну ${timelineId}` });
             return;
           }
@@ -126,7 +126,7 @@ eventsRouter.put("/:id", authenticate, async (req, res, next) => {
             .where(eq(timelineTable.id, link.timelineId))
             .limit(1);
           const areaId = link.dataAreaId ?? tlRow?.dataAreaId ?? null;
-          if (areaId && !(await checkPermission(req.user!.userId, areaId, "canDelete"))) {
+          if (areaId && !(await checkPermission(req.user!.userId, areaId, "canDelete")) && !(await checkPermission(req.user!.userId, existing.dataAreaId, "canUpdate"))) {
             res.status(403).json({ error: `Нет права на удаление связи с таймлайном ${link.timelineId}` });
             return;
           }
@@ -146,7 +146,7 @@ eventsRouter.put("/:id", authenticate, async (req, res, next) => {
             .from(tagTable)
             .where(eq(tagTable.id, tagId))
             .limit(1);
-          if (tg?.dataAreaId && !(await checkPermission(req.user!.userId, tg.dataAreaId, "canCreate"))) {
+          if (tg?.dataAreaId && !(await checkPermission(req.user!.userId, tg.dataAreaId, "canCreate")) && !(await checkPermission(req.user!.userId, existing.dataAreaId, "canUpdate"))) {
             res.status(403).json({ error: `Нет права на привязку тега ${tagId}` });
             return;
           }
@@ -158,7 +158,7 @@ eventsRouter.put("/:id", authenticate, async (req, res, next) => {
             .where(eq(tagTable.id, link.tagId))
             .limit(1);
           const areaId = link.dataAreaId ?? tgRow?.dataAreaId ?? null;
-          if (areaId && !(await checkPermission(req.user!.userId, areaId, "canDelete"))) {
+          if (areaId && !(await checkPermission(req.user!.userId, areaId, "canDelete")) && !(await checkPermission(req.user!.userId, existing.dataAreaId, "canUpdate"))) {
             res.status(403).json({ error: `Нет права на удаление связи с тегом ${link.tagId}` });
             return;
           }
