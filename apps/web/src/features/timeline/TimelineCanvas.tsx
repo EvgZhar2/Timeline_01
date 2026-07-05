@@ -650,6 +650,67 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                           width={120}
                           height={20}
                           fill="transparent"
+                          style={{ cursor: "pointer" }}
+                          onMouseEnter={(e) => {
+                            if (tooltipOwnerRef.current && (tooltipOwnerRef.current.eventId !== ev.id || tooltipOwnerRef.current.timelineId !== tl.id)) {
+                              if (hoverTimeoutRef.current) {
+                                clearTimeout(hoverTimeoutRef.current);
+                                hoverTimeoutRef.current = null;
+                              }
+                              if (pendingTimeoutRef.current) clearTimeout(pendingTimeoutRef.current);
+                              const rect = containerRef.current!.getBoundingClientRect();
+                              const hitX = e.clientX - rect.left;
+                              pendingHoverRef.current = { eventId: ev.id, timelineId: tl.id, hitX };
+                              pendingTimeoutRef.current = setTimeout(() => {
+                                const p = pendingHoverRef.current;
+                                if (p) {
+                                  setHovered(p);
+                                  tooltipOwnerRef.current = { eventId: p.eventId, timelineId: p.timelineId };
+                                  pendingHoverRef.current = null;
+                                  pendingTimeoutRef.current = null;
+                                }
+                              }, 400);
+                              return;
+                            }
+                            if (pendingTimeoutRef.current) {
+                              clearTimeout(pendingTimeoutRef.current);
+                              pendingTimeoutRef.current = null;
+                              pendingHoverRef.current = null;
+                            }
+                            if (hoverTimeoutRef.current) {
+                              clearTimeout(hoverTimeoutRef.current);
+                              hoverTimeoutRef.current = null;
+                            }
+                            const rect = containerRef.current!.getBoundingClientRect();
+                            const hitX = e.clientX - rect.left;
+                            setHovered({ eventId: ev.id, timelineId: tl.id, hitX });
+                            tooltipOwnerRef.current = { eventId: ev.id, timelineId: tl.id };
+                          }}
+                          onMouseLeave={() => {
+                            if (pendingTimeoutRef.current) {
+                              clearTimeout(pendingTimeoutRef.current);
+                              pendingTimeoutRef.current = null;
+                            }
+                            pendingHoverRef.current = null;
+                            hoverTimeoutRef.current = setTimeout(() => {
+                              setHovered(null);
+                              tooltipOwnerRef.current = null;
+                            }, 150);
+                          }}
+                          onPointerDown={(e) => {
+                            if (e.pointerType === "touch") {
+                              e.stopPropagation();
+                              const rect = containerRef.current!.getBoundingClientRect();
+                              const hitX = e.clientX - rect.left;
+                              setActiveEventId(prev =>
+                                prev?.eventId === ev.id && prev?.timelineId === tl.id ? null : { eventId: ev.id, timelineId: tl.id, hitX }
+                              );
+                            }
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEventClick(ev.id);
+                          }}
                         />
                         <text
                           x={labelX}
