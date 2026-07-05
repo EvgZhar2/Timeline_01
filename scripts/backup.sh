@@ -27,17 +27,10 @@ if [ ! -f "$ENV_FILE" ]; then
   exit 1
 fi
 
-DB_URL=$(grep -m1 '^DATABASE_URL=' "$ENV_FILE" | sed 's/^DATABASE_URL=//')
-
-if [ -z "$DB_URL" ]; then
-  log "ERROR: DATABASE_URL not set in $ENV_FILE"
-  exit 1
-fi
-
-# ── 2. pg_dump → gzip ──
+# ── 2. pg_dump (inside Docker container to match server version) → gzip ──
 log "Starting backup: $FILENAME"
 
-if ! pg_dump "$DB_URL" | gzip > "${BACKUP_DIR}/${FILENAME}"; then
+if ! docker exec timeline-postgres pg_dump -U timeline timeline | gzip > "${BACKUP_DIR}/${FILENAME}"; then
   log "ERROR: pg_dump failed"
   exit 1
 fi

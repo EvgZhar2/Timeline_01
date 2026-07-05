@@ -27,8 +27,7 @@ pg_dump  →  gzip  →  локальная копия  →  rclone  →  Yandex
 ```bash
 # /opt/timeline/scripts/backup.sh
 
-1. Читает DATABASE_URL из /opt/timeline/.env
-2. pg_dump | gzip → /opt/timeline/backups/timeline-backup-YYYY-MM-DD.sql.gz
+1. docker exec timeline-postgres pg_dump -U timeline timeline | gzip → /opt/timeline/backups/timeline-backup-YYYY-MM-DD.sql.gz
 3. rclone copy → yandexdisk:Timeline/backups/
 4. Удаляет бэкапы старше 7 дней с Яндекс.Диска
 5. Удаляет локальные бэкапы старше 7 дней
@@ -86,7 +85,7 @@ crontab -l
 
 ```bash
 gunzip -c /opt/timeline/backups/timeline-backup-2026-07-05.sql.gz | \
-  docker exec -i timeline-postgres psql -U timeline -d timeline
+  docker exec -i timeline-postgres psql -U timeline timeline
 ```
 
 ### С Яндекс.Диска
@@ -94,7 +93,7 @@ gunzip -c /opt/timeline/backups/timeline-backup-2026-07-05.sql.gz | \
 ```bash
 rclone copy yandexdisk:Timeline/backups/timeline-backup-2026-07-05.sql.gz /tmp/
 gunzip -c /tmp/timeline-backup-2026-07-05.sql.gz | \
-  docker exec -i timeline-postgres psql -U timeline -d timeline
+  docker exec -i timeline-postgres psql -U timeline timeline
 ```
 
 ### Важно
