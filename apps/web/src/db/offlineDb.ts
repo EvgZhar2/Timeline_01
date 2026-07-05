@@ -60,6 +60,15 @@ export interface OfflineTagLink {
   createdDateTime: string;
 }
 
+export interface OfflineEventTimeline {
+  id: number;
+  serverId: number | null;
+  eventId: number;
+  timelineId: number;
+  dataAreaId: number;
+  createdDateTime: string;
+}
+
 export interface SyncQueueEntry {
   id: number;
   entityType: "event" | "timeline" | "tag" | "dependency" | "document" | "tagLink";
@@ -84,6 +93,7 @@ export type OfflineDb = Dexie & {
   dependencies: EntityTable<OfflineDependency, "id">;
   documents: EntityTable<OfflineDocument, "id">;
   tagLinks: EntityTable<OfflineTagLink, "id">;
+  eventTimelines: EntityTable<OfflineEventTimeline, "id">;
   syncQueue: EntityTable<SyncQueueEntry, "id">;
   syncMeta: EntityTable<SyncMeta, "key">;
 };
@@ -97,6 +107,18 @@ offlineDb.version(1).stores({
   dependencies: "++id, serverId, eventId, depEventId",
   documents: "++id, serverId, eventId",
   tagLinks: "++id, serverId, eventId, tagId",
+  syncQueue: "++id, entityType, status, localTimestamp",
+  syncMeta: "key",
+});
+
+offlineDb.version(2).stores({
+  events: "++id, serverId, dataAreaId, startDate",
+  timelines: "++id, serverId, dataAreaId",
+  tags: "++id, serverId, dataAreaId, name",
+  dependencies: "++id, serverId, eventId, depEventId",
+  documents: "++id, serverId, eventId",
+  tagLinks: "++id, serverId, eventId, tagId",
+  eventTimelines: "++id, serverId, eventId, timelineId",
   syncQueue: "++id, entityType, status, localTimestamp",
   syncMeta: "key",
 });

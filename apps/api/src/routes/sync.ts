@@ -10,6 +10,7 @@ import {
   syncTransitDeps,
   syncTransitDocs,
   syncTransitTagLinks,
+  syncTransitEventTimelines,
   eventTable,
   timelineTable,
   tagTable,
@@ -29,7 +30,7 @@ export const syncRouter = Router();
 syncRouter.use(authenticate);
 
 const pushChangeSchema = z.object({
-  entityType: z.enum(["event", "timeline", "tag", "dependency", "document", "tagLink"]),
+  entityType: z.enum(["event", "timeline", "tag", "dependency", "document", "tagLink", "eventTimeline"]),
   operation: z.enum(["create", "update", "delete"]),
   clientId: z.number().int(),
   payload: z.record(z.unknown()),
@@ -237,6 +238,20 @@ syncRouter.post("/push", async (req, res, next) => {
             .returning();
           table = row;
           idMappings.push({ entityType: "tagLink", clientId: change.clientId, serverId: null });
+          break;
+        }
+        case "eventTimeline": {
+          const payload = change.payload as { eventId?: number; timelineId?: number };
+          const [row] = await db
+            .insert(syncTransitEventTimelines)
+            .values({
+              ...baseValues,
+              clientEventId: payload.eventId ?? null,
+              clientTimelineId: payload.timelineId ?? null,
+            })
+            .returning();
+          table = row;
+          idMappings.push({ entityType: "eventTimeline", clientId: change.clientId, serverId: null });
           break;
         }
       }
@@ -524,6 +539,52 @@ syncRouter.post("/apply", async (req, res, next) => {
         }
       }
 
+      // 7. Create event-timeline links
+      const etRows = await db
+        .select()
+        .from(syncTransitEventTimelines)
+        .where(eq(syncTransitEventTimelines.sessionId, session.id));
+      for (const row of etRows) {
+        const payload = JSON.parse(row.payload) as {
+          eventId?: number;
+          timelineId?: number;
+        };
+        if (row.operation === "create") {
+          const resolvedEventId = resolveId(payload.eventId ?? 0, eventMap);
+          const resolvedTlId = resolveId(payload.timelineId ?? 0, tlMap);
+          const existingLink = await db
+            .select()
+            .from(eventTimelineLink)
+            .where(
+              and(
+                eq(eventTimelineLink.eventId, resolvedEventId),
+                eq(eventTimelineLink.timelineId, resolvedTlId),
+              ),
+            )
+            .limit(1);
+          if (!existingLink.length) {
+            await db.insert(eventTimelineLink).values({
+              eventId: resolvedEventId,
+              timelineId: resolvedTlId,
+              dataAreaId,
+            });
+          }
+        } else if (row.operation === "delete") {
+          const resolvedEventId = resolveId(payload.eventId ?? 0, eventMap);
+          const resolvedTlId = resolveId(payload.timelineId ?? 0, tlMap);
+          if (resolvedEventId > 0 && resolvedTlId > 0) {
+            await db
+              .delete(eventTimelineLink)
+              .where(
+                and(
+                  eq(eventTimelineLink.eventId, resolvedEventId),
+                  eq(eventTimelineLink.timelineId, resolvedTlId),
+                ),
+              );
+          }
+        }
+      }
+
       // Mark session as completed
       await db
         .update(syncSessionTable)
@@ -559,17 +620,13 @@ syncRouter.post("/pull", async (req, res, next) => {
 
     const since = body.lastSyncTime ? new Date(body.lastSyncTime) : new Date(0);
     const changes: unknown[] = [];
+    const dataAreaId = body.dataAreaId;
 
     // Events
     const events = await db
       .select()
       .from(eventTable)
-      .where(
-        and(
-          eq(eventTable.dataAreaId, body.dataAreaId),
-          gte(eventTable.createdDateTime, since),
-        ),
-      );
+      .where(and(eq(eventTable.dataAreaId, dataAreaId), gte(eventTable.createdDateTime, since)));
     for (const e of events) {
       changes.push({
         entityType: "event",
@@ -577,6 +634,102 @@ syncRouter.post("/pull", async (req, res, next) => {
         serverId: e.id,
         payload: { id: e.id, name: e.name, startDate: e.startDate, endDate: e.endDate, notes: e.notes, dataAreaId: e.dataAreaId },
         createdAt: e.createdDateTime,
+      });
+    }
+
+    // Timelines
+    const timelines = await db
+      .select()
+      .from(timelineTable)
+      .where(and(eq(timelineTable.dataAreaId, dataAreaId), gte(timelineTable.createdDateTime, since)));
+    for (const t of timelines) {
+      changes.push({
+        entityType: "timeline",
+        operation: "update",
+        serverId: t.id,
+        payload: { id: t.id, name: t.name, description: t.description, iconUrl: t.iconUrl, sortIndex: t.sortIndex, dataAreaId: t.dataAreaId },
+        createdAt: t.createdDateTime,
+      });
+    }
+
+    // Tags
+    const tags = await db
+      .select()
+      .from(tagTable)
+      .where(and(eq(tagTable.dataAreaId, dataAreaId), gte(tagTable.createdDateTime, since)));
+    for (const t of tags) {
+      changes.push({
+        entityType: "tag",
+        operation: "update",
+        serverId: t.id,
+        payload: { id: t.id, name: t.name, color: t.color, dataAreaId: t.dataAreaId },
+        createdAt: t.createdDateTime,
+      });
+    }
+
+    // Dependencies
+    const deps = await db
+      .select()
+      .from(eventDependencyTable)
+      .where(and(eq(eventDependencyTable.dataAreaId, dataAreaId), gte(eventDependencyTable.createdDateTime, since)));
+    for (const d of deps) {
+      changes.push({
+        entityType: "dependency",
+        operation: "create",
+        serverId: 0,
+        payload: { eventId: d.eventId, depEventId: d.depEventId, dependencyType: d.dependencyType, dataAreaId: d.dataAreaId },
+        createdAt: d.createdDateTime,
+      });
+    }
+
+    // Documents (with eventLinks)
+    const [docs, docLinks] = await Promise.all([
+      db.select().from(documentTable).where(and(eq(documentTable.dataAreaId, dataAreaId), gte(documentTable.createdDateTime, since))),
+      db.select().from(documentEventLink).where(eq(documentEventLink.dataAreaId, dataAreaId)),
+    ]);
+    const docLinkMap = new Map<number, { eventId: number; isPrimary: boolean }[]>();
+    for (const link of docLinks) {
+      const arr = docLinkMap.get(link.documentId) ?? [];
+      arr.push({ eventId: link.eventId, isPrimary: link.isPrimary });
+      docLinkMap.set(link.documentId, arr);
+    }
+    for (const d of docs) {
+      changes.push({
+        entityType: "document",
+        operation: "update",
+        serverId: d.documentId,
+        payload: { documentId: d.documentId, description: d.description, originalLink: d.originalLink, resourceType: d.resourceType, dataAreaId: d.dataAreaId, eventLinks: docLinkMap.get(d.documentId) ?? [] },
+        createdAt: d.createdDateTime,
+      });
+    }
+
+    // TagLinks
+    const tagLinks = await db
+      .select()
+      .from(tagEventLink)
+      .where(and(eq(tagEventLink.dataAreaId, dataAreaId), gte(tagEventLink.createdDateTime, since)));
+    for (const l of tagLinks) {
+      changes.push({
+        entityType: "tagLink",
+        operation: "create",
+        serverId: 0,
+        payload: { eventId: l.eventId, tagId: l.tagId, dataAreaId: l.dataAreaId },
+        createdAt: l.createdDateTime,
+      });
+    }
+
+    // EventTimelines
+    const eventTimelines = await db
+      .select()
+      .from(eventTimelineLink)
+      .where(and(eq(eventTimelineLink.dataAreaId, dataAreaId), gte(eventTimelineLink.createdDateTime, since)));
+    for (const et of eventTimelines) {
+      changes.push({
+        entityType: "eventTimeline",
+        operation: "create",
+        serverId: 0,
+        payload: { eventId: et.eventId, timelineId: et.timelineId, dataAreaId: et.dataAreaId },
+        createdAt: et.createdDateTime,
       });
     }
 

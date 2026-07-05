@@ -1,10 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownUp, Link2, Plus } from "lucide-react";
 import { formatDisplay } from "@timeline/shared";
 import { api } from "@/api/client";
 import { TooltipButton } from "@/components/TooltipButton";
 import type { EventDto } from "@timeline/shared";
+import { useOfflineQuery } from "@/hooks/useOfflineQuery";
+import { offlineDb } from "@/db/offlineDb";
 
 interface EventGridProps {
   tagFilterIds: number[];
@@ -28,10 +29,26 @@ export function EventGrid({
   const [depHovered, setDepHovered] = useState<number | null>(null);
 
   const eventFilters = { tagFilterIds, tagFilterMode, textSearchQuery, textSearchMode };
-  const { data: filteredEvents = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ["events", eventFilters],
-    queryFn: () => api.events.list(undefined, eventFilters),
-  });
+  const { data: filteredEvents = [], isLoading, isError, refetch } = useOfflineQuery<EventDto[]>(
+    ["events", eventFilters],
+    () => api.events.list(undefined, eventFilters),
+    async () => {
+      const items = await offlineDb.events.toArray();
+      return items.map((e) => ({
+        id: e.serverId ?? 0,
+        name: e.name,
+        startDate: e.startDate,
+        endDate: e.endDate ?? "",
+        notes: e.notes,
+        createdDateTime: e.createdDateTime,
+        timelines: [],
+        tags: [],
+        documents: [],
+        dependencies: [],
+        dataAreaId: e.dataAreaId,
+      }));
+    },
+  );
 
   const [sortField, setSortField] = useState<"name" | "startDate" | "endDate">("startDate");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");

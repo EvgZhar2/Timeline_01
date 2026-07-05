@@ -6,6 +6,8 @@ import { api } from "@/api/client";
 import { DatePickerField } from "@/components/DatePickerField";
 import { Dialog } from "@/components/Dialog";
 import type { DependencyType } from "@timeline/shared";
+import { enqueueChange, updateLocalId } from "@/services/syncService";
+import { offlineDb, nextLocalId } from "@/db/offlineDb";
 
 interface CreateRelatedEventDialogProps {
   open: boolean;
@@ -38,12 +40,36 @@ export function CreateRelatedEventDialog({
 
   const relatedMut = useMutation({
     mutationFn: async (mode: "create" | "createAndOpen") => {
-      const newEvent = await api.events.create({
+      const evtClientId = nextLocalId();
+      const eventPayload = {
         name: name.trim(),
         startDate: parseDisplay(startDate),
         endDate: endDate.trim() ? parseDisplay(endDate) : undefined,
         timelineIds: sourceTimelineIds.length > 0 ? sourceTimelineIds : [],
         tagIds: [],
+      };
+      await enqueueChange("event", "create", eventPayload as Record<string, unknown>, null);
+      await offlineDb.events.add({
+        serverId: evtClientId,
+        name: eventPayload.name,
+        startDate: eventPayload.startDate,
+        endDate: (eventPayload.endDate as string) ?? null,
+        notes: null,
+        dataAreaId: 0,
+        createdDateTime: new Date().toISOString(),
+      });
+      const newEvent = await api.events.create(eventPayload);
+      await updateLocalId("event", evtClientId, newEvent.id);
+
+      const depClientId = nextLocalId();
+      await enqueueChange("dependency", "create", { eventId: sourceEventId, depEventId: newEvent.id, dependencyType: connectionType }, null);
+      await offlineDb.dependencies.add({
+        serverId: depClientId,
+        eventId: sourceEventId,
+        depEventId: newEvent.id,
+        dependencyType: connectionType,
+        dataAreaId: 0,
+        createdDateTime: new Date().toISOString(),
       });
       await api.events.addDependency(sourceEventId, newEvent.id, connectionType);
       return { newEvent, mode };

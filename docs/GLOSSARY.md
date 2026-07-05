@@ -52,6 +52,8 @@
 
 ### E
 
+**enqueueChange** — функция `syncService`, вызываемая при каждой CRUD-мутации. Записывает изменение в syncQueue и параллельно пишет/обновляет данные в Offline DB. См. *syncService*, *syncQueue*.
+
 **Event** / **EventTable** — основная сущность проекта. Хранит имя, дату начала, опциональную дату окончания и заметки (markdown). Отображается в виде полосы или точки на шкале времени. См. *TimelineEvent*.
 
 **Event Bar Thickness** — визуальная толщина полосы события на канвасе: `normal` или `thick`. Используется для чередования в плотных кластерах перекрывающихся событий на одном треке.
@@ -104,6 +106,14 @@
 
 **OAuthUserInfo** — нормализованные данные пользователя от OAuth-провайдера: `provider`, `providerId`, `email`, `firstName`, `lastName`.
 
+**Offline DB** / **IndexedDB** / **Dexie** — локальное хранилище на IndexedDB через Dexie.js для офлайн-режима. Хранит копии всех сущностей DataArea (`events`, `timelines`, `tags`, `dependencies`, `documents`, `tagLinks`, `eventTimelines`) + очередь синхронизации (`syncQueue`) и мета-данные (`syncMeta`). См. *Offline Mode*, *syncService*, *useOfflineQuery*.
+
+**Offline Mode** — режим работы клиента без подключения к серверу. Чтение данных из Offline DB (IndexedDB), запись — в syncQueue с отложенной синхронизацией. Включается автоматически при `navigator.onLine === false`. Сопровождается баннером *OfflineBanner*. См. *Offline DB*, *OfflineBanner*, *useOfflineQuery*.
+
+**OfflineBanner** — UI-компонент (желтая полоса в TopBar), информирующий: «Вы работаете офлайн. Данные от {время последней синхронизации}».
+
+**offlineFallback** — функция чтения данных из Offline DB, передаваемая в `useOfflineQuery`. Выполняется, когда сервер недоступен (офлайн или ошибка сети).
+
 ### P
 
 **Pending Document** — документ, добавленный по URL при создании события, но ещё не сохранённый в БД. Хранится в локальном состоянии до сохранения события.
@@ -113,6 +123,8 @@
 **permissionService** — сервис проверки прав. Функции: `checkPermission(userId, dataAreaId, action)`, `getAllowedDataAreaIds(userId, action?)`, `getCurrentDataAreaId(userId)`.
 
 **Personal Data Area** — автоматически создаваемая DataArea при регистрации пользователя (имя: `user-{login}-personal`). Пользователь имеет полные CRUD-права. Не может быть удалена через админку.
+
+**persistFn** — опциональная функция `useOfflineQuery`, записывающая ответ сервера в Offline DB после успешного запроса. Обеспечивает актуальность локальных данных между полными синхронизациями.
 
 **Primary Document** — документ, помеченный как основной/главный для события. Используется как превью в тултипах и карточке события. Только один документ на событие может быть основным.
 
@@ -131,6 +143,10 @@
 **SMTP** / **Nodemailer** — отправка писем (подтверждение email, сброс пароля) через Яндекс.Почту.
 
 **SortField** — поле сортировки в таблице EventGrid: `name`, `startDate`, `endDate`.
+
+**syncQueue** — таблица в IndexedDB, хранящая очередь изменений для отправки на сервер. Поля: `entityType`, `operation`, `clientId`, `payload`, `localTimestamp`, `status`, `retryCount`, `errorMessage`. См. *syncService*.
+
+**syncService** — клиентский сервис синхронизации. Flow: **enqueueChange** (запись в syncQueue + Offline DB) → **sync** (push → apply → pull) → **updateLocalId** (замена временного ID на серверный). См. *syncQueue*, *enqueueChange*, *updateLocalId*.
 
 **SysCounterTable** — таблица-счётчик для генерации серийных кодов пользователей (формат: `U000001`).
 
@@ -167,6 +183,10 @@
 ### U
 
 **UI Settings Persistence** — сохранение состояния интерфейса на сервер через AppSettings (ключи с префиксом `ui.`): `ui.tagFilters`, `ui.viewRange`, `ui.lastEditedEventId`, `ui.textSearch`, `ui.showTagsOnTimeline`, `ui.highlightDependencies`, `ui.viewMode`, `ui.gridWidth`.
+
+**updateLocalId** — функция `syncService`, заменяющая временный (отрицательный) `clientId` на реальный `serverId` после успешного apply на сервере. Вызывается в `onSuccess` каждой мутации. См. *syncService*.
+
+**useOfflineQuery** — React-хук, обёртка над TanStack Query. Стратегия: network-first (запрос на сервер → persist → возврат) с fallback на Dexie при недоступности сети. Опции: `offlineFallback`, `persistFn`.
 
 **User Preferences** — настройки видимости шкал для конкретного пользователя. Какая шкала показана/скрыта на канвасе.
 
@@ -240,6 +260,10 @@
 
 **область данных** — см. *DataArea*.
 
+**офлайн-режим** — см. *Offline Mode*.
+
+**очередь синхронизации** — см. *syncQueue*.
+
 ### П
 
 **персональная область данных** — см. *Personal Data Area*.
@@ -257,6 +281,8 @@
 **связанный тултип** / **dependency tooltip** — см. *Dependency Tooltip*.
 
 **сид** / **сидирование** — см. *Seed*.
+
+**синхронизация** — процесс push → apply → pull. Отправка изменений из syncQueue на сервер, применение их к основной БД, и загрузка изменений с сервера обратно в IndexedDB. См. *syncService*.
 
 **событие** — см. *Event*, *TimelineEvent*.
 

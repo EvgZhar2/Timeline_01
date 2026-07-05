@@ -8,7 +8,10 @@ import { DatePickerField } from "@/components/DatePickerField";
 import { TooltipButton } from "@/components/TooltipButton";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
 import { useAuth } from "@/auth/AuthContext";
-import type { TagDto } from "@timeline/shared";
+import type { TagDto, TimelineDto, EventDto } from "@timeline/shared";
+import { enqueueChange, updateLocalId } from "@/services/syncService";
+import { offlineDb, nextLocalId } from "@/db/offlineDb";
+import { useOfflineQuery } from "@/hooks/useOfflineQuery";
 
 interface EventDetailPanelProps {
   eventId: number;
@@ -62,20 +65,60 @@ export function EventDetailPanel({ eventId, onNavigateToEvent }: EventDetailPane
   const { user } = useAuth();
   const userId = user?.id;
 
-  const { data: event, isLoading, isError, refetch } = useQuery({
-    queryKey: ["event", eventId],
-    queryFn: () => api.events.get(eventId),
-  });
+  const { data: event, isLoading, isError, refetch } = useOfflineQuery<EventDto>(
+    ["event", eventId],
+    () => api.events.get(eventId),
+    async () => {
+      const e = await offlineDb.events.where("serverId").equals(eventId).first();
+      if (!e) throw new Error("Событие не найдено в локальном хранилище");
+      return {
+        id: e.serverId ?? 0,
+        name: e.name,
+        startDate: e.startDate,
+        endDate: e.endDate ?? "",
+        notes: e.notes,
+        createdDateTime: e.createdDateTime,
+        timelines: [],
+        tags: [],
+        documents: [],
+        dependencies: [],
+        dataAreaId: e.dataAreaId,
+      };
+    },
+  );
 
-  const { data: timelines = [] } = useQuery({
-    queryKey: ["timelines"],
-    queryFn: api.timelines.list,
-  });
+  const { data: timelines = [] } = useOfflineQuery<TimelineDto[]>(
+    ["timelines"],
+    api.timelines.list,
+    async () => {
+      const items = await offlineDb.timelines.toArray();
+      return items.map((t) => ({
+        id: t.serverId ?? 0,
+        name: t.name,
+        description: t.description,
+        iconUrl: t.iconUrl,
+        sortIndex: t.sortIndex,
+        visible: true,
+        dataAreaId: t.dataAreaId,
+        createdDateTime: t.createdDateTime,
+      }));
+    },
+  );
 
-  const { data: allTags = [] } = useQuery({
-    queryKey: ["tags"],
-    queryFn: () => api.tags.list(),
-  });
+  const { data: allTags = [] } = useOfflineQuery<TagDto[]>(
+    ["tags"],
+    () => api.tags.list(),
+    async () => {
+      const items = await offlineDb.tags.toArray();
+      return items.map((t) => ({
+        id: t.serverId ?? 0,
+        name: t.name,
+        color: t.color,
+        dataAreaId: t.dataAreaId,
+        createdDateTime: t.createdDateTime,
+      }));
+    },
+  );
 
   const { data: recentTags = [] } = useQuery({
     queryKey: ["tags", "recent"],
@@ -157,6 +200,13 @@ export function EventDetailPanel({ eventId, onNavigateToEvent }: EventDetailPane
         timelineIds,
         tagIds,
       };
+      await enqueueChange("event", "update", body as Record<string, unknown>, eventId);
+      await offlineDb.events.where("serverId").equals(eventId).modify({
+        name: body.name,
+        startDate: body.startDate,
+        endDate: body.endDate ?? null,
+        notes: body.notes ?? null,
+      });
       return api.events.update(eventId, body);
     },
     onSuccess: () => {
@@ -166,7 +216,11 @@ export function EventDetailPanel({ eventId, onNavigateToEvent }: EventDetailPane
   });
 
   const deleteMut = useMutation({
-    mutationFn: () => api.events.delete(eventId),
+    mutationFn: async () => {
+      await enqueueChange("event", "delete", { id: eventId }, eventId);
+      await offlineDb.events.where("serverId").equals(eventId).delete();
+      return api.events.delete(eventId);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["events"] });
     },
@@ -227,7 +281,18 @@ export function EventDetailPanel({ eventId, onNavigateToEvent }: EventDetailPane
     if (existing) {
       setTagIds((ids) => (ids.includes(existing.id) ? ids : [...ids, existing.id]));
     } else {
-      const tag = await api.tags.create({ name: tagName, color: randomColor() });
+      const payload = { name: tagName, color: randomColor() };
+      const clientId = nextLocalId();
+      await enqueueChange("tag", "create", payload as unknown as Record<string, unknown>, null);
+      await offlineDb.tags.add({
+        serverId: clientId,
+        name: tagName,
+        color: payload.color,
+        dataAreaId: 0,
+        createdDateTime: new Date().toISOString(),
+      });
+      const tag = await api.tags.create(payload);
+      await updateLocalId("tag", clientId, tag.id);
       setTagIds((ids) => [...ids, tag.id]);
       qc.invalidateQueries({ queryKey: ["tags"] });
     }

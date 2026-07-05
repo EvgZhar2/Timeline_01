@@ -12,6 +12,14 @@
 │          │     full (POST /api/sync/full)      │       └──────────┤
 │          │ <────────────────────────────────── │                  │
 └──────────┘                                     └──────────────────┘
+
+Offline reads (useOfflineQuery):
+
+  Client Query → navigator.onLine? ─YES─→ API → persistFn → return
+                                      NO→ Dexie → return
+
+Mutations: enqueueChange → write to Dexie + syncQueue
+                         ─online─→ API → updateLocalId
 ```
 
 ## Sync flow (push → apply → pull)
@@ -90,6 +98,7 @@
 | `dependencies` | OfflineDependency | ++id | serverId, eventId, depEventId |
 | `documents` | OfflineDocument | ++id | serverId, eventId |
 | `tagLinks` | OfflineTagLink | ++id | serverId, eventId, tagId |
+| `eventTimelines` | OfflineEventTimeline | ++id | serverId, eventId, timelineId |
 | `syncQueue` | SyncQueueEntry | ++id | entityType, status, localTimestamp |
 | `syncMeta` | SyncMeta | key | — |
 
@@ -98,7 +107,7 @@
 | Field | Type | Description |
 |-------|------|-------------|
 | `id` | number | Auto-increment |
-| `entityType` | string | event/timeline/tag/dependency/document/tagLink |
+| `entityType` | string | event/timeline/tag/dependency/document/tagLink/eventTimeline |
 | `operation` | string | create/update/delete |
 | `clientId` | number | Temporary ID (negative for new objects) |
 | `payload` | JSON | Full object snapshot |
@@ -112,7 +121,9 @@
 1. Проверка: есть ли неотправленные изменения? Если да — предложить отправить
 2. Очистка локального IndexedDB
 3. Загрузка всех данных DataArea с сервера (`POST /api/sync/full`)
-4. Запись в локальные store-ы
+4. Запись в локальные store-ы: `events`, `timelines`, `tags`, `dependencies`, `documents`, `tagLinks`, `eventTimelines`
+
+> Ранее `documents`, `tagLinks` и `eventTimelines` очищались, но не заполнялись на шаге 4. Теперь `fullSync` корректно сохраняет все 7 типов сущностей.
 
 ## Error handling
 
@@ -122,6 +133,45 @@
 - `SyncErrorDialog` показывает детали ошибки
 - Пользователь может удалить проблемное изменение вручную и повторить
 
+## Offline reads (useOfflineQuery)
+
+Для чтения данных в офлайн-режиме используется хук `useOfflineQuery`, реализующий стратегию **network-first**:
+
+```
+useOfflineQuery({
+  queryKey,
+  queryFn,           // запрос к API (online)
+  offlineFallback,   // чтение из Dexie (offline)
+  persistFn          // запись ответа сервера в Dexie
+})
+```
+
+Поведение:
+- Если `navigator.onLine === true` — выполняется `queryFn` (запрос к API), ответ сохраняется в Dexie через `persistFn` и возвращается
+- Если `navigator.onLine === false` или запрос к API не удался — выполняется `offlineFallback`, читающий данные из IndexedDB
+- `staleTime: 30_000` мс позволяет избежать лишних запросов при частых ререндерах
+
+Таким образом, даже после перезагрузки страницы в офлайн-режиме пользователь видит последнюю загруженную версию данных.
+
+## Offline UI indicators
+
+| Компонент | Описание |
+|-----------|----------|
+| **OfflineBanner** | Жёлтая полоса в TopBar: «Вы работаете офлайн. Данные от {lastSyncTime}». Показывается при `navigator.onLine === false`. |
+| **SyncButton** | Кнопка в TopBar с индикатором pending-изменений. Показывает количество ожидающих синхронизации записей. При нажатии запускает sync(). После синхронизации обновляет `lastSyncTime`. |
+| **SyncErrorDialog** | Модальное окно с деталями ошибки синхронизации и кнопками «Удалить» / «Повторить» для каждого failed-изменения. |
+
+## Service Worker (runtime caching)
+
+В `vite-plugin-pwa` настроены следующие стратегии кеширования:
+
+| Стратегия | Назначение | Таймаут |
+|-----------|------------|---------|
+| NetworkFirst | API-запросы (`/api/*`) | 3 секунды |
+| CacheFirst | Статические ассеты (JS, CSS, fonts, images) | — |
+
+Если API не отвечает в течение 3 секунд (офлайн), SW возвращает закешированный ответ. Если кеш пуст — ошибка сети, и клиент переключается на `offlineFallback`.
+
 ## API endpoints
 
 | Method | Path | Body | Returns |
@@ -129,7 +179,7 @@
 | POST | `/api/sync/push` | `{ changes, clientTimestamp, dataAreaId }` | `{ syncSessionId, idMappings }` |
 | POST | `/api/sync/apply` | `{ syncSessionId }` | `{ ok, idMappings }` |
 | POST | `/api/sync/pull` | `{ dataAreaId, lastSyncTime? }` | `{ changes, serverTime }` |
-| POST | `/api/sync/full` | `{ dataAreaId }` | `{ events, timelines, tags, dependencies, ... }` |
+| POST | `/api/sync/full` | `{ dataAreaId }` | `{ events, timelines, tags, dependencies, documents, tagLinks, eventTimelines }` |
 
 ## Migration
 
@@ -144,3 +194,4 @@
 | `SyncTransitDeps` | Транзитные зависимости (+ clientEventId, clientDepEventId) |
 | `SyncTransitDocs` | Транзитные документы (+ clientEventId) |
 | `SyncTransitTagLinks` | Транзитные связи тегов (+ clientEventId, clientTagId) |
+| `SyncTransitEventTimelines` | Транзитные связи событий со шкалами (+ clientEventId, clientTimelineId) |

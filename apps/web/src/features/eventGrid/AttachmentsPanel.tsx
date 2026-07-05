@@ -1,9 +1,12 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Check, ExternalLink, Plus } from "lucide-react";
 import { api } from "@/api/client";
 import { TooltipButton } from "@/components/TooltipButton";
 import type { DocumentDto } from "@timeline/shared";
+import { enqueueChange, updateLocalId } from "@/services/syncService";
+import { offlineDb, nextLocalId } from "@/db/offlineDb";
+import { useOfflineQuery } from "@/hooks/useOfflineQuery";
 
 interface AttachmentsPanelProps {
   eventId: number;
@@ -31,14 +34,40 @@ function DocThumbnail({ doc }: { doc: DocumentDto }) {
 }
 
 export function AttachmentsPanel({ eventId }: AttachmentsPanelProps) {
-  const { data: docs = [], refetch: refetchDocs } = useQuery({
-    queryKey: ["event-documents", eventId],
-    queryFn: () => api.documents.list(eventId),
-  });
+  const { data: docs = [], refetch: refetchDocs } = useOfflineQuery<DocumentDto[]>(
+    ["event-documents", eventId],
+    () => api.documents.list(eventId),
+    async () => {
+      const items = await offlineDb.documents.where("eventId").equals(eventId).toArray();
+      return items.map((d) => ({
+        documentId: d.serverId ?? 0,
+        description: d.description,
+        originalLink: d.originalLink,
+        storageLink: null,
+        resourceType: null,
+        isPrimary: false,
+        dataAreaId: d.dataAreaId,
+        createdDateTime: d.createdDateTime,
+      }));
+    },
+  );
 
   const addDocMut = useMutation({
-    mutationFn: (body: { eventId: number; description: string; originalLink: string; resourceType?: string }) =>
-      api.documents.createFromUrl(body),
+    mutationFn: async (body: { eventId: number; description: string; originalLink: string; resourceType?: string }) => {
+      const clientId = nextLocalId();
+      await enqueueChange("document", "create", body as unknown as Record<string, unknown>, null);
+      await offlineDb.documents.add({
+        serverId: clientId,
+        description: body.description,
+        originalLink: body.originalLink,
+        eventId: body.eventId,
+        dataAreaId: 0,
+        createdDateTime: new Date().toISOString(),
+      });
+      const doc = await api.documents.createFromUrl(body);
+      await updateLocalId("document", clientId, doc.documentId);
+      return doc;
+    },
     onSuccess: () => {
       refetchDocs();
       setNewDocDescription("");
@@ -48,7 +77,11 @@ export function AttachmentsPanel({ eventId }: AttachmentsPanelProps) {
   });
 
   const deleteDocMut = useMutation({
-    mutationFn: (id: number) => api.documents.delete(id),
+    mutationFn: async (id: number) => {
+      await enqueueChange("document", "delete", { id }, id);
+      await offlineDb.documents.where("serverId").equals(id).delete();
+      return api.documents.delete(id);
+    },
     onSuccess: () => refetchDocs(),
   });
 
