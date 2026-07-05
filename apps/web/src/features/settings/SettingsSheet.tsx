@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDisplay } from "@timeline/shared";
 import { useRef, useState } from "react";
 import { api } from "@/api/client";
@@ -6,10 +6,7 @@ import { Sheet } from "@/components/Sheet";
 import { Check, Download, Eraser, ImageOff, Link2, Loader2, Pencil, Plus, Upload, X } from "lucide-react";
 import { TooltipButton } from "@/components/TooltipButton";
 import type { ViewRange } from "@/features/timeline/timeScale";
-import type { ImportResult, TagDto, TimelineDto } from "@timeline/shared";
-import { enqueueChange, updateLocalId } from "@/services/syncService";
-import { useOfflineQuery } from "@/hooks/useOfflineQuery";
-import { offlineDb, nextLocalId } from "@/db/offlineDb";
+import type { ImportResult, TagDto } from "@timeline/shared";
 
 interface SettingsSheetProps {
   open: boolean;
@@ -168,39 +165,16 @@ export function SettingsSheet({
   const [activeTab, setActiveTab] = useState<TabId>("interface");
   const [exporting, setExporting] = useState(false);
 
-  const { data: allTimelines = [] } = useOfflineQuery<TimelineDto[]>(
-    ["timelines"],
-    api.timelines.list,
-    async () => {
-      const items = await offlineDb.timelines.toArray();
-      return items.map((t) => ({
-        id: t.serverId ?? 0,
-        name: t.name,
-        description: t.description,
-        iconUrl: t.iconUrl,
-        sortIndex: t.sortIndex,
-        visible: true,
-        dataAreaId: t.dataAreaId,
-        createdDateTime: t.createdDateTime,
-      }));
-    },
-    { enabled: open },
-  );
-  const { data: allTags = [] } = useOfflineQuery<TagDto[]>(
-    ["tags"],
-    () => api.tags.list(),
-    async () => {
-      const items = await offlineDb.tags.toArray();
-      return items.map((t) => ({
-        id: t.serverId ?? 0,
-        name: t.name,
-        color: t.color,
-        dataAreaId: t.dataAreaId,
-        createdDateTime: t.createdDateTime,
-      }));
-    },
-    { enabled: open },
-  );
+  const { data: allTimelines = [] } = useQuery({
+    queryKey: ["timelines"],
+    queryFn: api.timelines.list,
+    enabled: open,
+  });
+  const { data: allTags = [] } = useQuery({
+    queryKey: ["tags"],
+    queryFn: () => api.tags.list(),
+    enabled: open,
+  });
 
   const [newTagName, setNewTagName] = useState("");
   const [newTagColor, setNewTagColor] = useState("#3b82f6");
@@ -212,21 +186,8 @@ export function SettingsSheet({
   const colorRef = useRef<HTMLInputElement>(null);
 
   const createTagMut = useMutation({
-    mutationFn: async () => {
-      const payload = { name: newTagName, color: hexToInt(newTagColor), previewUrl: newTagPreview || null };
-      const clientId = nextLocalId();
-      await enqueueChange("tag", "create", payload as unknown as Record<string, unknown>, null);
-      await offlineDb.tags.add({
-        serverId: clientId,
-        name: payload.name,
-        color: payload.color,
-        dataAreaId: 0,
-        createdDateTime: new Date().toISOString(),
-      });
-      const tag = await api.tags.create(payload);
-      await updateLocalId("tag", clientId, tag.id);
-      return tag;
-    },
+    mutationFn: () =>
+      api.tags.create({ name: newTagName, color: hexToInt(newTagColor), previewUrl: newTagPreview || null }),
     onSuccess: () => {
       setNewTagName("");
       setNewTagColor("#3b82f6");
@@ -247,11 +208,8 @@ export function SettingsSheet({
   };
 
   const saveTagMut = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: { name: string; color: number; previewUrl: string | null } }) => {
-      await enqueueChange("tag", "update", data as unknown as Record<string, unknown>, id);
-      await offlineDb.tags.where("serverId").equals(id).modify(data);
-      return api.tags.update(id, data);
-    },
+    mutationFn: ({ id, data }: { id: number; data: { name: string; color: number; previewUrl: string | null } }) =>
+      api.tags.update(id, data),
     onSuccess: () => {
       setEditingTagId(null);
       qc.invalidateQueries({ queryKey: ["tags"] });
@@ -517,13 +475,11 @@ export function SettingsSheet({
                     </TooltipButton>
                     <TooltipButton
                       label="Удалить"
-                      onClick={async () => {
-                        if (!confirm("Удалить тег?")) return;
-                        await enqueueChange("tag", "delete", { id: tag.id }, tag.id);
-                        await offlineDb.tags.where("serverId").equals(tag.id).delete();
-                        api.tags.delete(tag.id).then(() => {
-                          qc.invalidateQueries({ queryKey: ["tags"] });
-                        });
+                      onClick={() => {
+                        if (confirm("Удалить тег?"))
+                          api.tags.delete(tag.id).then(() => {
+                            qc.invalidateQueries({ queryKey: ["tags"] });
+                          });
                       }}
                       className="rounded p-1 text-slate-600 hover:bg-slate-100 hover:text-red-600"
                     >

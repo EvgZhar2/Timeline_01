@@ -386,20 +386,3 @@ export const syncTransitTagLinks = pgTable("SyncTransitTagLinks", {
     .notNull()
     .defaultNow(),
 });
-
-export const syncTransitEventTimelines = pgTable("SyncTransitEventTimelines", {
-  id: serial("Id").primaryKey(),
-  sessionId: integer("SessionId")
-    .notNull()
-    .references(() => syncSessionTable.id, { onDelete: "cascade" }),
-  clientId: integer("ClientId").notNull(),
-  serverId: integer("ServerId"),
-  clientEventId: integer("ClientEventId"),
-  clientTimelineId: integer("ClientTimelineId"),
-  dataAreaId: integer("DataAreaId").notNull().references(() => sysDataAreaTable.id),
-  operation: varchar("Operation", { length: 10 }).notNull(),
-  payload: text("Payload").notNull(),
-  createdAt: timestamp("CreatedAt", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});

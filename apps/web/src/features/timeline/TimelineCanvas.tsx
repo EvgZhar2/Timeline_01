@@ -2,9 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { dependencyTypeLabel, formatCenturyYear, formatDisplay, fromStorage, toDate } from "@timeline/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/api/client";
-import { useOfflineQuery } from "@/hooks/useOfflineQuery";
-import { offlineDb } from "@/db/offlineDb";
-import type { EventDto, TimelineDto } from "@timeline/shared";
 import { assignBarThickness, assignEventTracks } from "./eventLayout";
 import { labelY, layoutLabels } from "./labelLayout";
 import { ZoomControls } from "./ZoomControls";
@@ -65,44 +62,15 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
   const isTouchRef = useRef(false);
   const pinchRef = useRef<{ dist: number; spanMs: number; centerMs: number } | null>(null);
 
-  const { data: timelines = [] } = useOfflineQuery<TimelineDto[]>(
-    ["timelines"],
-    api.timelines.list,
-    async () => {
-      const items = await offlineDb.timelines.toArray();
-      return items.map((t) => ({
-        id: t.serverId ?? 0,
-        name: t.name,
-        description: t.description,
-        iconUrl: t.iconUrl,
-        sortIndex: t.sortIndex,
-        visible: true,
-        dataAreaId: t.dataAreaId,
-        createdDateTime: t.createdDateTime,
-      }));
-    },
-  );
+  const { data: timelines = [] } = useQuery({
+    queryKey: ["timelines"],
+    queryFn: api.timelines.list,
+  });
   const eventFilters = { tagFilterIds, tagFilterMode, textSearchQuery, textSearchMode };
-  const { data: events = [] } = useOfflineQuery<EventDto[]>(
-    ["events", eventFilters],
-    () => api.events.list(undefined, eventFilters),
-    async () => {
-      const items = await offlineDb.events.toArray();
-      return items.map((e) => ({
-        id: e.serverId ?? 0,
-        name: e.name,
-        startDate: e.startDate,
-        endDate: e.endDate ?? "",
-        notes: e.notes,
-        createdDateTime: e.createdDateTime,
-        timelines: [],
-        tags: [],
-        documents: [],
-        dependencies: [],
-        dataAreaId: e.dataAreaId,
-      }));
-    },
-  );
+  const { data: events = [] } = useQuery({
+    queryKey: ["events", eventFilters],
+    queryFn: () => api.events.list(undefined, eventFilters),
+  });
   const { data: timelineConfig } = useQuery({
     queryKey: ["timeline-config"],
     queryFn: api.timelines.config,

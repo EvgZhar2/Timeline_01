@@ -7,11 +7,8 @@ import { api } from "@/api/client";
 import { Sheet } from "@/components/Sheet";
 import { DatePickerField } from "@/components/DatePickerField";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
-import type { DocumentDto, DependencyType, EventDto, TimelineDto, TagDto } from "@timeline/shared";
+import type { DocumentDto, DependencyType } from "@timeline/shared";
 import { CreateRelatedEventDialog } from "./CreateRelatedEventDialog";
-import { enqueueChange, updateLocalId } from "@/services/syncService";
-import { offlineDb, nextLocalId } from "@/db/offlineDb";
-import { useOfflineQuery } from "@/hooks/useOfflineQuery";
 
 import type { ViewRange } from "../timeline/timeScale";
 
@@ -94,81 +91,28 @@ function downloadMd(notes: string, name: string) {
 export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onClose, onSaveSuccess, onNavigateToEvent, filterState }: EventSheetProps) {
   const qc = useQueryClient();
   const [activeTab, setActiveTab] = useState<"main" | "attachments" | "description" | "dependencies">("main");
-  const { data: event } = useOfflineQuery<EventDto>(
-    ["event", eventId],
-    () => api.events.get(eventId!),
-    async () => {
-      const e = await offlineDb.events.where("serverId").equals(eventId!).first();
-      if (!e) throw new Error("Событие не найдено в локальном хранилище");
-      return {
-        id: e.serverId ?? 0,
-        name: e.name,
-        startDate: e.startDate,
-        endDate: e.endDate ?? "",
-        notes: e.notes,
-        createdDateTime: e.createdDateTime,
-        timelines: [],
-        tags: [],
-        documents: [],
-        dependencies: [],
-        dataAreaId: e.dataAreaId,
-      };
-    },
-    { enabled: mode === "edit" && !!eventId },
-  );
-  const { data: timelines = [] } = useOfflineQuery<TimelineDto[]>(
-    ["timelines"],
-    api.timelines.list,
-    async () => {
-      const items = await offlineDb.timelines.toArray();
-      return items.map((t) => ({
-        id: t.serverId ?? 0,
-        name: t.name,
-        description: t.description,
-        iconUrl: t.iconUrl,
-        sortIndex: t.sortIndex,
-        visible: true,
-        dataAreaId: t.dataAreaId,
-        createdDateTime: t.createdDateTime,
-      }));
-    },
-  );
-  const { data: allTags = [] } = useOfflineQuery<TagDto[]>(
-    ["tags"],
-    () => api.tags.list(),
-    async () => {
-      const items = await offlineDb.tags.toArray();
-      return items.map((t) => ({
-        id: t.serverId ?? 0,
-        name: t.name,
-        color: t.color,
-        dataAreaId: t.dataAreaId,
-        createdDateTime: t.createdDateTime,
-      }));
-    },
-  );
+  const { data: event } = useQuery({
+    queryKey: ["event", eventId],
+    queryFn: () => api.events.get(eventId!),
+    enabled: mode === "edit" && !!eventId,
+  });
+  const { data: timelines = [] } = useQuery({
+    queryKey: ["timelines"],
+    queryFn: api.timelines.list,
+  });
+  const { data: allTags = [] } = useQuery({
+    queryKey: ["tags"],
+    queryFn: () => api.tags.list(),
+  });
   const { data: recentTags = [] } = useQuery({
     queryKey: ["tags", "recent"],
     queryFn: api.tags.recent,
   });
-  const { data: docs = [], refetch: refetchDocs } = useOfflineQuery<DocumentDto[]>(
-    ["event-documents", eventId],
-    () => api.documents.list(eventId!),
-    async () => {
-      const items = await offlineDb.documents.where("eventId").equals(eventId!).toArray();
-      return items.map((d) => ({
-        documentId: d.serverId ?? 0,
-        description: d.description,
-        originalLink: d.originalLink,
-        storageLink: null,
-        resourceType: null,
-        isPrimary: false,
-        dataAreaId: d.dataAreaId,
-        createdDateTime: d.createdDateTime,
-      }));
-    },
-    { enabled: mode === "edit" && !!eventId },
-  );
+  const { data: docs = [], refetch: refetchDocs } = useQuery({
+    queryKey: ["event-documents", eventId],
+    queryFn: () => api.documents.list(eventId!),
+    enabled: mode === "edit" && !!eventId,
+  });
 
   const [name, setName] = useState("");
   const [startDate, setStartDate] = useState("");
@@ -190,21 +134,8 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
 
   // Document mutations (edit mode)
   const addDocMut = useMutation({
-    mutationFn: async (body: { eventId: number; description: string; originalLink: string; resourceType?: string }) => {
-      const clientId = nextLocalId();
-      await enqueueChange("document", "create", body as unknown as Record<string, unknown>, null);
-      await offlineDb.documents.add({
-        serverId: clientId,
-        description: body.description,
-        originalLink: body.originalLink,
-        eventId: body.eventId,
-        dataAreaId: 0,
-        createdDateTime: new Date().toISOString(),
-      });
-      const doc = await api.documents.createFromUrl(body);
-      await updateLocalId("document", clientId, doc.documentId);
-      return doc;
-    },
+    mutationFn: (body: { eventId: number; description: string; originalLink: string; resourceType?: string }) =>
+      api.documents.createFromUrl(body),
     onSuccess: () => {
       refetchDocs();
       setNewDocDescription("");
@@ -214,11 +145,7 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
   });
 
   const deleteDocMut = useMutation({
-    mutationFn: async (id: number) => {
-      await enqueueChange("document", "delete", { id }, id);
-      await offlineDb.documents.where("serverId").equals(id).delete();
-      return api.documents.delete(id);
-    },
+    mutationFn: (id: number) => api.documents.delete(id),
     onSuccess: () => refetchDocs(),
   });
 
@@ -306,55 +233,16 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
         timelineIds,
         tagIds,
       };
-      if (mode === "edit" && eventId) {
-        await enqueueChange("event", "update", body as Record<string, unknown>, eventId);
-        await offlineDb.events.where("serverId").equals(eventId).modify({
-          name: body.name,
-          startDate: body.startDate,
-          endDate: body.endDate ?? null,
-          notes: body.notes ?? null,
-        });
-        return api.events.update(eventId, body);
-      }
-      const clientId = nextLocalId();
-      await enqueueChange("event", "create", body as Record<string, unknown>, null);
-      await offlineDb.events.add({
-        serverId: clientId,
-        name: body.name,
-        startDate: body.startDate,
-        endDate: body.endDate ?? null,
-        notes: body.notes ?? null,
-        dataAreaId: 0,
-        createdDateTime: new Date().toISOString(),
-      });
+      if (mode === "edit" && eventId) return api.events.update(eventId, body);
       const created = await api.events.create(body);
-      await updateLocalId("event", clientId, created.id);
-      await offlineDb.events.where("serverId").equals(created.id).modify({
-        name: created.name ?? "",
-        startDate: created.startDate ?? "",
-        endDate: created.endDate ?? null,
-        notes: created.notes ?? null,
-        dataAreaId: created.dataAreaId ?? 0,
-      });
       // Save pending documents for create mode
       for (const pd of pendingDocs) {
-        const docClientId = nextLocalId();
-        await enqueueChange("document", "create", pd as unknown as Record<string, unknown>, null);
-        await offlineDb.documents.add({
-          serverId: docClientId,
-          description: pd.description,
-          originalLink: pd.originalLink,
-          eventId: created.id,
-          dataAreaId: 0,
-          createdDateTime: new Date().toISOString(),
-        });
-        const doc = await api.documents.createFromUrl({
+        await api.documents.createFromUrl({
           eventId: created.id,
           description: pd.description,
           originalLink: pd.originalLink,
           resourceType: pd.resourceType,
         });
-        await updateLocalId("document", docClientId, doc.documentId);
       }
       return created;
     },
@@ -365,11 +253,7 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
   });
 
   const deleteMut = useMutation({
-    mutationFn: async () => {
-      await enqueueChange("event", "delete", { id: eventId }, eventId);
-      await offlineDb.events.where("serverId").equals(eventId!).delete();
-      return api.events.delete(eventId!);
-    },
+    mutationFn: () => api.events.delete(eventId!),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["events"] });
       onClose();
@@ -386,18 +270,7 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
     if (existing) {
       setTagIds((ids) => (ids.includes(existing.id) ? ids : [...ids, existing.id]));
     } else {
-      const payload = { name, color: randomColor() };
-      const clientId = nextLocalId();
-      await enqueueChange("tag", "create", payload as unknown as Record<string, unknown>, null);
-      await offlineDb.tags.add({
-        serverId: clientId,
-        name,
-        color: payload.color,
-        dataAreaId: 0,
-        createdDateTime: new Date().toISOString(),
-      });
-      const tag = await api.tags.create(payload);
-      await updateLocalId("tag", clientId, tag.id);
+      const tag = await api.tags.create({ name, color: randomColor() });
       setTagIds((ids) => [...ids, tag.id]);
       qc.invalidateQueries({ queryKey: ["tags"] });
     }
@@ -431,33 +304,15 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
 
   // ── Dependencies ──
   const addDepMut = useMutation({
-    mutationFn: async (params: { depEventId: number; dependencyType: DependencyType }) => {
-      const payload = { eventId: eventId!, depEventId: params.depEventId, dependencyType: params.dependencyType };
-      const clientId = nextLocalId();
-      await enqueueChange("dependency", "create", payload as unknown as Record<string, unknown>, null);
-      await offlineDb.dependencies.add({
-        serverId: clientId,
-        eventId: eventId!,
-        depEventId: params.depEventId,
-        dependencyType: params.dependencyType,
-        dataAreaId: 0,
-        createdDateTime: new Date().toISOString(),
-      });
-      return api.events.addDependency(eventId!, params.depEventId, params.dependencyType);
-    },
+    mutationFn: (params: { depEventId: number; dependencyType: DependencyType }) =>
+      api.events.addDependency(eventId!, params.depEventId, params.dependencyType),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["event", eventId] });
     },
   });
 
   const removeDepMut = useMutation({
-    mutationFn: async (depEventId: number) => {
-      await enqueueChange("dependency", "delete", { eventId: eventId, depEventId }, 0);
-      await offlineDb.dependencies
-        .filter((d) => d.eventId === eventId && d.depEventId === depEventId)
-        .delete();
-      return api.events.removeDependency(eventId!, depEventId);
-    },
+    mutationFn: (depEventId: number) => api.events.removeDependency(eventId!, depEventId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["event", eventId] });
     },

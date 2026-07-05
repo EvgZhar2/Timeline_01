@@ -208,7 +208,7 @@ export async function fullSync(dataAreaId: number): Promise<void> {
 
     await offlineDb.transaction(
       "rw",
-      [offlineDb.events, offlineDb.timelines, offlineDb.tags, offlineDb.dependencies, offlineDb.documents, offlineDb.tagLinks, offlineDb.eventTimelines],
+      [offlineDb.events, offlineDb.timelines, offlineDb.tags, offlineDb.dependencies, offlineDb.documents, offlineDb.tagLinks],
       async () => {
       await offlineDb.events.clear();
       await offlineDb.timelines.clear();
@@ -216,7 +216,6 @@ export async function fullSync(dataAreaId: number): Promise<void> {
       await offlineDb.dependencies.clear();
       await offlineDb.documents.clear();
       await offlineDb.tagLinks.clear();
-      await offlineDb.eventTimelines.clear();
 
       await offlineDb.events.bulkAdd(
         (data.events ?? []).map((e: { id: number; name: string; startDate: string; endDate: string | null; notes: string | null; dataAreaId: number; createdDateTime: string }) => ({
@@ -259,34 +258,6 @@ export async function fullSync(dataAreaId: number): Promise<void> {
           createdDateTime: d.createdDateTime,
         })),
       );
-      await offlineDb.documents.bulkAdd(
-        (data.documents ?? []).map((d: { documentId: number; description: string; originalLink: string | null; dataAreaId: number; createdDateTime: string; eventLinks: { eventId: number; isPrimary: boolean }[] }) => ({
-          serverId: d.documentId,
-          description: d.description,
-          originalLink: d.originalLink,
-          eventId: d.eventLinks?.[0]?.eventId ?? 0,
-          dataAreaId: d.dataAreaId,
-          createdDateTime: d.createdDateTime,
-        })),
-      );
-      await offlineDb.tagLinks.bulkAdd(
-        (data.tagLinks ?? []).map((l: { eventId: number; tagId: number; dataAreaId: number; createdDateTime: string }) => ({
-          serverId: null,
-          eventId: l.eventId,
-          tagId: l.tagId,
-          dataAreaId: l.dataAreaId,
-          createdDateTime: l.createdDateTime,
-        })),
-      );
-      await offlineDb.eventTimelines.bulkAdd(
-        (data.eventTimelines ?? []).map((et: { eventId: number; timelineId: number; dataAreaId: number; createdDateTime: string }) => ({
-          serverId: null,
-          eventId: et.eventId,
-          timelineId: et.timelineId,
-          dataAreaId: et.dataAreaId,
-          createdDateTime: et.createdDateTime,
-        })),
-      );
     });
 
     await offlineDb.syncMeta.put({ key: "lastSyncTime", value: data.serverTime });
@@ -315,7 +286,7 @@ export async function initFromServer(dataAreaId: number): Promise<void> {
 
 // Helpers
 
-export async function updateLocalId(entityType: string, clientId: number, serverId: number): Promise<void> {
+async function updateLocalId(entityType: string, clientId: number, serverId: number): Promise<void> {
   switch (entityType) {
     case "event": {
       const item = await offlineDb.events.where("serverId").equals(clientId).first();
@@ -330,26 +301,6 @@ export async function updateLocalId(entityType: string, clientId: number, server
     case "tag": {
       const item = await offlineDb.tags.where("serverId").equals(clientId).first();
       if (item) offlineDb.tags.update(item.id, { serverId });
-      break;
-    }
-    case "dependency": {
-      const item = await offlineDb.dependencies.where("serverId").equals(clientId).first();
-      if (item) offlineDb.dependencies.update(item.id, { serverId });
-      break;
-    }
-    case "document": {
-      const item = await offlineDb.documents.where("serverId").equals(clientId).first();
-      if (item) offlineDb.documents.update(item.id, { serverId });
-      break;
-    }
-    case "tagLink": {
-      const item = await offlineDb.tagLinks.where("serverId").equals(clientId).first();
-      if (item) offlineDb.tagLinks.update(item.id, { serverId });
-      break;
-    }
-    case "eventTimeline": {
-      const item = await offlineDb.eventTimelines.where("serverId").equals(clientId).first();
-      if (item) offlineDb.eventTimelines.update(item.id, { serverId });
       break;
     }
   }
@@ -382,147 +333,6 @@ async function applyPullChanges(changes: { entityType: string; operation: string
         const existing = await offlineDb.events.where("serverId").equals(change.serverId).first();
         if (existing) {
           await offlineDb.events.delete(existing.id);
-        }
-      }
-    } else if (change.entityType === "timeline") {
-      if (change.operation === "create" || change.operation === "update") {
-        const existing = await offlineDb.timelines.where("serverId").equals(change.serverId).first();
-        if (existing) {
-          await offlineDb.timelines.update(existing.id, {
-            name: String(change.payload.name ?? existing.name),
-            description: change.payload.description ? String(change.payload.description) : existing.description,
-            iconUrl: change.payload.iconUrl ? String(change.payload.iconUrl) : existing.iconUrl,
-            sortIndex: change.payload.sortIndex != null ? Number(change.payload.sortIndex) : existing.sortIndex,
-          });
-        } else {
-          await offlineDb.timelines.add({
-            serverId: change.serverId,
-            name: String(change.payload.name ?? ""),
-            description: change.payload.description ? String(change.payload.description) : null,
-            iconUrl: change.payload.iconUrl ? String(change.payload.iconUrl) : null,
-            sortIndex: Number(change.payload.sortIndex ?? 0),
-            dataAreaId: Number(change.payload.dataAreaId ?? 0),
-            createdDateTime: String(change.createdAt ?? new Date().toISOString()),
-          });
-        }
-      } else if (change.operation === "delete") {
-        const existing = await offlineDb.timelines.where("serverId").equals(change.serverId).first();
-        if (existing) {
-          await offlineDb.timelines.delete(existing.id);
-        }
-      }
-    } else if (change.entityType === "tag") {
-      if (change.operation === "create" || change.operation === "update") {
-        const existing = await offlineDb.tags.where("serverId").equals(change.serverId).first();
-        if (existing) {
-          await offlineDb.tags.update(existing.id, {
-            name: String(change.payload.name ?? existing.name),
-            color: change.payload.color != null ? Number(change.payload.color) : existing.color,
-          });
-        } else {
-          await offlineDb.tags.add({
-            serverId: change.serverId,
-            name: String(change.payload.name ?? ""),
-            color: Number(change.payload.color ?? 0),
-            dataAreaId: Number(change.payload.dataAreaId ?? 0),
-            createdDateTime: String(change.createdAt ?? new Date().toISOString()),
-          });
-        }
-      } else if (change.operation === "delete") {
-        const existing = await offlineDb.tags.where("serverId").equals(change.serverId).first();
-        if (existing) {
-          await offlineDb.tags.delete(existing.id);
-        }
-      }
-    } else if (change.entityType === "dependency") {
-      const eventId = Number(change.payload.eventId ?? 0);
-      const depEventId = Number(change.payload.depEventId ?? 0);
-      const existing = await offlineDb.dependencies
-        .filter((d) => d.eventId === eventId && d.depEventId === depEventId)
-        .first();
-      if (change.operation === "create") {
-        if (!existing) {
-          await offlineDb.dependencies.add({
-            serverId: null,
-            eventId,
-            depEventId,
-            dependencyType: String(change.payload.dependencyType ?? "influences"),
-            dataAreaId: Number(change.payload.dataAreaId ?? 0),
-            createdDateTime: String(change.createdAt ?? new Date().toISOString()),
-          });
-        }
-      } else if (change.operation === "delete") {
-        if (existing) {
-          await offlineDb.dependencies.delete(existing.id);
-        }
-      }
-    } else if (change.entityType === "document") {
-      if (change.operation === "create" || change.operation === "update") {
-        const existing = await offlineDb.documents.where("serverId").equals(change.serverId).first();
-        const payload = change.payload as Record<string, unknown>;
-        const eventLinks = (payload.eventLinks as { eventId: number; isPrimary: boolean }[]) ?? [];
-        if (existing) {
-          await offlineDb.documents.update(existing.id, {
-            description: String(payload.description ?? existing.description),
-            originalLink: payload.originalLink ? String(payload.originalLink) : existing.originalLink,
-            eventId: eventLinks[0]?.eventId ?? existing.eventId,
-          });
-        } else {
-          await offlineDb.documents.add({
-            serverId: change.serverId,
-            description: String(payload.description ?? ""),
-            originalLink: payload.originalLink ? String(payload.originalLink) : null,
-            eventId: eventLinks[0]?.eventId ?? 0,
-            dataAreaId: Number(payload.dataAreaId ?? 0),
-            createdDateTime: String(change.createdAt ?? new Date().toISOString()),
-          });
-        }
-      } else if (change.operation === "delete") {
-        const existing = await offlineDb.documents.where("serverId").equals(change.serverId).first();
-        if (existing) {
-          await offlineDb.documents.delete(existing.id);
-        }
-      }
-    } else if (change.entityType === "tagLink") {
-      const eventId = Number(change.payload.eventId ?? 0);
-      const tagId = Number(change.payload.tagId ?? 0);
-      const existing = await offlineDb.tagLinks
-        .filter((l) => l.eventId === eventId && l.tagId === tagId)
-        .first();
-      if (change.operation === "create") {
-        if (!existing) {
-          await offlineDb.tagLinks.add({
-            serverId: null,
-            eventId,
-            tagId,
-            dataAreaId: Number(change.payload.dataAreaId ?? 0),
-            createdDateTime: String(change.createdAt ?? new Date().toISOString()),
-          });
-        }
-      } else if (change.operation === "delete") {
-        if (existing) {
-          await offlineDb.tagLinks.delete(existing.id);
-        }
-      }
-    } else if (change.entityType === "eventTimeline") {
-      const eventId = Number(change.payload.eventId ?? 0);
-      const timelineId = Number(change.payload.timelineId ?? 0);
-      const existing = await offlineDb.eventTimelines
-        .filter((et) => et.eventId === eventId && et.timelineId === timelineId)
-        .first();
-      if (change.operation === "create") {
-        if (!existing) {
-          await offlineDb.eventTimelines.add({
-            serverId: null,
-            eventId,
-            timelineId,
-            dataAreaId: Number(change.payload.dataAreaId ?? 0),
-            createdDateTime: String(change.createdAt ?? new Date().toISOString()),
-          });
-        }
-      } else if (change.operation === "delete") {
-        if (existing) {
-          await offlineDb.eventTimelines.delete(existing.id);
         }
       }
     }

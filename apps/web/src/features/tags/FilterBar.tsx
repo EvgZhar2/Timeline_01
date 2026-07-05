@@ -1,9 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { Search, X } from "lucide-react";
 import { TooltipButton } from "@/components/TooltipButton";
-import { useOfflineQuery } from "@/hooks/useOfflineQuery";
-import { offlineDb } from "@/db/offlineDb";
-import type { TagDto } from "@timeline/shared";
 
 interface FilterBarProps {
   tagFilterIds: number[];
@@ -24,21 +22,11 @@ export function FilterBar({
   onReset,
   onSearch,
 }: FilterBarProps) {
-  const { data: allTags = [] } = useOfflineQuery<TagDto[]>(
-    ["tags"],
-    () => api.tags.list(),
-    async () => {
-      const items = await offlineDb.tags.toArray();
-      return items.map((t) => ({
-        id: t.serverId ?? 0,
-        name: t.name,
-        color: t.color,
-        dataAreaId: t.dataAreaId,
-        createdDateTime: t.createdDateTime,
-      }));
-    },
-    { staleTime: 30000 },
-  );
+  const { data: allTags = [] } = useQuery({
+    queryKey: ["tags"],
+    queryFn: () => api.tags.list(),
+    staleTime: 30000,
+  });
 
   if (tagFilterIds.length === 0 && !textSearchQuery) return null;
 

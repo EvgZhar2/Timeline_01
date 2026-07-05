@@ -64,13 +64,6 @@
       "when": 1783187203832,
       "tag": "0008_cold_gravity",
       "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1783238309954,
-      "tag": "0009_old_tyrannus",
-      "breakpoints": true
     }
   ]
 }

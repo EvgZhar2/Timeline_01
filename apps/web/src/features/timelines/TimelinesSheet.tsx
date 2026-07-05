@@ -1,13 +1,9 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Check, ImageOff, Link2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { api } from "@/api/client";
 import { Sheet } from "@/components/Sheet";
 import { TooltipButton } from "@/components/TooltipButton";
-import { enqueueChange, updateLocalId } from "@/services/syncService";
-import { offlineDb, nextLocalId } from "@/db/offlineDb";
-import { useOfflineQuery } from "@/hooks/useOfflineQuery";
-import type { TimelineDto } from "@timeline/shared";
 
 interface TimelinesSheetProps {
   open: boolean;
@@ -16,24 +12,11 @@ interface TimelinesSheetProps {
 
 export function TimelinesSheet({ open, onOpenChange }: TimelinesSheetProps) {
   const qc = useQueryClient();
-  const { data: timelines = [] } = useOfflineQuery<TimelineDto[]>(
-    ["timelines"],
-    api.timelines.list,
-    async () => {
-      const items = await offlineDb.timelines.toArray();
-      return items.map((t) => ({
-        id: t.serverId ?? 0,
-        name: t.name,
-        description: t.description,
-        iconUrl: t.iconUrl,
-        sortIndex: t.sortIndex,
-        visible: true,
-        dataAreaId: t.dataAreaId,
-        createdDateTime: t.createdDateTime,
-      }));
-    },
-    { enabled: open },
-  );
+  const { data: timelines = [] } = useQuery({
+    queryKey: ["timelines"],
+    queryFn: api.timelines.list,
+    enabled: open,
+  });
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -48,23 +31,7 @@ export function TimelinesSheet({ open, onOpenChange }: TimelinesSheetProps) {
   };
 
   const createMut = useMutation({
-    mutationFn: async () => {
-      const payload = { name, description: description || undefined };
-      const clientId = nextLocalId();
-      await enqueueChange("timeline", "create", payload as Record<string, unknown>, null);
-      await offlineDb.timelines.add({
-        serverId: clientId,
-        name,
-        description: description || null,
-        iconUrl: null,
-        sortIndex: 0,
-        dataAreaId: 0,
-        createdDateTime: new Date().toISOString(),
-      });
-      const tl = await api.timelines.create(payload);
-      await updateLocalId("timeline", clientId, tl.id);
-      return tl;
-    },
+    mutationFn: () => api.timelines.create({ name, description: description || undefined }),
     onSuccess: () => {
       setName("");
       setDescription("");
@@ -74,11 +41,7 @@ export function TimelinesSheet({ open, onOpenChange }: TimelinesSheetProps) {
   });
 
   const deleteMut = useMutation({
-    mutationFn: async (id: number) => {
-      await enqueueChange("timeline", "delete", { id }, id);
-      await offlineDb.timelines.where("serverId").equals(id).delete();
-      return api.timelines.delete(id);
-    },
+    mutationFn: (id: number) => api.timelines.delete(id),
     onSuccess: invalidate,
   });
 
@@ -89,11 +52,8 @@ export function TimelinesSheet({ open, onOpenChange }: TimelinesSheetProps) {
   });
 
   const updateMut = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: { name?: string; iconUrl?: string | null } }) => {
-      await enqueueChange("timeline", "update", data as Record<string, unknown>, id);
-      await offlineDb.timelines.where("serverId").equals(id).modify(data);
-      return api.timelines.update(id, data);
-    },
+    mutationFn: ({ id, data }: { id: number; data: { name?: string; iconUrl?: string | null } }) =>
+      api.timelines.update(id, data),
     onSuccess: () => {
       setEditingId(null);
       invalidate();
