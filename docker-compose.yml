@@ -8,6 +8,6 @@ services:
     environment:
       POSTGRES_DB: timeline
       POSTGRES_USER: timeline
-      POSTGRES_PASSWORD: password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
     volumes:
       - ./data/pgdata:/var/lib/postgresql/data
