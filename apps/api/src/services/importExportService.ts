@@ -1,10 +1,11 @@
 import { createRequire } from "node:module";
-import { and, asc, eq, ilike, inArray, like, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { eventTable, eventTimelineLink, tagEventLink, tagTable, timelineTable } from "../db/schema.js";
-import { eventCreateSchema, toStorage } from "@timeline/shared";
-import type { ImportResult } from "@timeline/shared";
+import { eventCreateSchema } from "@timeline/shared";
+import type { EventFilters, ImportResult } from "@timeline/shared";
 import * as eventsService from "./eventsService.js";
+import { buildEventFilterConditions } from "./eventsService.js";
 import { checkPermission } from "./permissionService.js";
 
 const require = createRequire(import.meta.url);
@@ -33,11 +34,7 @@ function styleHeader(sheet: any): void {
 }
 
 
-export interface ExportFilters {
-  tagFilterIds?: number[];
-  tagFilterMode?: "and" | "or";
-  textSearchQuery?: string;
-  textSearchMode?: "name" | "nameAndNotes";
+export interface ExportFilters extends EventFilters {
   dateFrom?: string;
   dateTo?: string;
 }
@@ -48,38 +45,8 @@ async function getFilteredEventIds(
 ): Promise<number[]> {
   const conditions: SQL[] = [
     inArray(eventTable.dataAreaId, dataAreaIds),
+    ...(await buildEventFilterConditions(filters)),
   ];
-
-  // Tag filtering
-  if (filters.tagFilterIds && filters.tagFilterIds.length > 0) {
-    if (filters.tagFilterMode === "and") {
-      const matching = await db
-        .select({ eventId: tagEventLink.eventId })
-        .from(tagEventLink)
-        .where(inArray(tagEventLink.tagId, filters.tagFilterIds))
-        .groupBy(tagEventLink.eventId)
-        .having(sql`count(distinct ${tagEventLink.tagId}) = ${filters.tagFilterIds.length}`);
-      const ids = matching.map((r) => r.eventId);
-      conditions.push(inArray(eventTable.id, ids));
-    } else {
-      const matching = await db
-        .select({ eventId: tagEventLink.eventId })
-        .from(tagEventLink)
-        .where(inArray(tagEventLink.tagId, filters.tagFilterIds));
-      const ids = [...new Set(matching.map((r) => r.eventId))];
-      conditions.push(inArray(eventTable.id, ids));
-    }
-  }
-
-  // Text search
-  if (filters.textSearchQuery?.trim()) {
-    const q = `%${filters.textSearchQuery.toLowerCase()}%`;
-    if (filters.textSearchMode === "nameAndNotes") {
-      conditions.push(or(ilike(eventTable.name, q), ilike(eventTable.notes ?? "", q))!);
-    } else {
-      conditions.push(ilike(eventTable.name, q));
-    }
-  }
 
   // Date range
   if (filters.dateFrom) {

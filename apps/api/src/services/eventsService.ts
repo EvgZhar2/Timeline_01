@@ -1,5 +1,5 @@
-import { and, asc, eq, inArray, type SQL } from "drizzle-orm";
-import type { DependencyCreate, DependencyType, DependencyUpdate, EventCreate, EventDto, EventDependencyDto } from "@timeline/shared";
+import { and, asc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import type { DependencyCreate, DependencyType, DependencyUpdate, EventCreate, EventDto, EventDependencyDto, EventFilters } from "@timeline/shared";
 import { fromStorage, reverseDependencyType } from "@timeline/shared";
 import { db } from "../db/index.js";
 import {
@@ -28,6 +28,64 @@ function fromDbDate(dbVal: string): string {
   const m = PG_BCE_RE.exec(dbVal);
   if (m) return `-${m[1]}`;
   return dbVal;
+}
+
+/** Разбирает query-параметры фильтра событий из Express req.query (tagFilterIds как csv). */
+export function parseEventFilterQuery(query: Record<string, unknown>): EventFilters {
+  const filters: EventFilters = {};
+
+  const rawTagIds = query.tagFilterIds;
+  if (typeof rawTagIds === "string" && rawTagIds) {
+    filters.tagFilterIds = rawTagIds.split(",").map(Number).filter((n) => n > 0);
+  }
+  const rawTagMode = query.tagFilterMode;
+  if (rawTagMode === "and" || rawTagMode === "or") {
+    filters.tagFilterMode = rawTagMode;
+  }
+  const rawSearch = query.textSearchQuery;
+  if (typeof rawSearch === "string" && rawSearch) {
+    filters.textSearchQuery = rawSearch;
+  }
+  const rawSearchMode = query.textSearchMode;
+  if (rawSearchMode === "name" || rawSearchMode === "nameAndNotes") {
+    filters.textSearchMode = rawSearchMode;
+  }
+
+  return filters;
+}
+
+/** Строит доп. SQL-условия (тег AND/OR, текстовый поиск) для выборки событий. Переиспользуется в listEvents и экспорте. */
+export async function buildEventFilterConditions(filters: EventFilters): Promise<SQL[]> {
+  const conditions: SQL[] = [];
+
+  if (filters.tagFilterIds && filters.tagFilterIds.length > 0) {
+    if (filters.tagFilterMode === "and") {
+      const matching = await db
+        .select({ eventId: tagEventLink.eventId })
+        .from(tagEventLink)
+        .where(inArray(tagEventLink.tagId, filters.tagFilterIds))
+        .groupBy(tagEventLink.eventId)
+        .having(sql`count(distinct ${tagEventLink.tagId}) = ${filters.tagFilterIds.length}`);
+      conditions.push(inArray(eventTable.id, matching.map((r) => r.eventId)));
+    } else {
+      const matching = await db
+        .select({ eventId: tagEventLink.eventId })
+        .from(tagEventLink)
+        .where(inArray(tagEventLink.tagId, filters.tagFilterIds));
+      conditions.push(inArray(eventTable.id, [...new Set(matching.map((r) => r.eventId))]));
+    }
+  }
+
+  if (filters.textSearchQuery?.trim()) {
+    const q = `%${filters.textSearchQuery.toLowerCase()}%`;
+    if (filters.textSearchMode === "nameAndNotes") {
+      conditions.push(or(ilike(eventTable.name, q), ilike(eventTable.notes ?? "", q))!);
+    } else {
+      conditions.push(ilike(eventTable.name, q));
+    }
+  }
+
+  return conditions;
 }
 
 async function loadEventRelations(eventIds: number[]): Promise<{
@@ -189,7 +247,11 @@ function toDto(
   };
 }
 
-export async function listEvents(timelineId?: number, allowedDataAreaIds?: number[]): Promise<EventDto[]> {
+export async function listEvents(
+  timelineId?: number,
+  allowedDataAreaIds?: number[],
+  filters?: EventFilters,
+): Promise<EventDto[]> {
   let eventIds: number[] | undefined;
   if (timelineId) {
     const links = await db
@@ -209,6 +271,10 @@ export async function listEvents(timelineId?: number, allowedDataAreaIds?: numbe
   if (allowedDataAreaIds !== undefined) {
     if (allowedDataAreaIds.length === 0) return [];
     conditions.push(inArray(eventTable.dataAreaId, allowedDataAreaIds));
+  }
+
+  if (filters) {
+    conditions.push(...(await buildEventFilterConditions(filters)));
   }
 
   const rows = conditions.length > 0

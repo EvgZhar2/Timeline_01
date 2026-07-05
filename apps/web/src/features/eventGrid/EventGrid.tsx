@@ -27,31 +27,11 @@ export function EventGrid({
 }: EventGridProps) {
   const [depHovered, setDepHovered] = useState<number | null>(null);
 
-  const { data: allEvents = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ["events"],
-    queryFn: () => api.events.list(),
+  const eventFilters = { tagFilterIds, tagFilterMode, textSearchQuery, textSearchMode };
+  const { data: filteredEvents = [], isLoading, isError, refetch } = useQuery({
+    queryKey: ["events", eventFilters],
+    queryFn: () => api.events.list(undefined, eventFilters),
   });
-
-  const filteredEvents = useMemo(() => {
-    let list = allEvents;
-    if (tagFilterIds.length > 0) {
-      list = list.filter((ev) => {
-        const ids = ev.tags.map((t) => t.id);
-        return tagFilterMode === "and"
-          ? tagFilterIds.every((id) => ids.includes(id))
-          : tagFilterIds.some((id) => ids.includes(id));
-      });
-    }
-    if (textSearchQuery.trim()) {
-      const q = textSearchQuery.toLowerCase();
-      list = list.filter((ev) => {
-        const nameMatch = ev.name.toLowerCase().includes(q);
-        if (textSearchMode === "name") return nameMatch;
-        return nameMatch || (ev.notes ?? "").toLowerCase().includes(q);
-      });
-    }
-    return list;
-  }, [allEvents, tagFilterIds, tagFilterMode, textSearchQuery, textSearchMode]);
 
   const [sortField, setSortField] = useState<"name" | "startDate" | "endDate">("startDate");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");

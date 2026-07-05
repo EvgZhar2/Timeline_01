@@ -7,6 +7,7 @@ import type {
   DocumentDto,
   EventDependencyDto,
   EventDto,
+  EventFilters,
   ImportResult,
   LoginRequest,
   RegisterRequest,
@@ -17,6 +18,15 @@ import type {
   UserDto,
   ExchangeOAuthCodeResponse,
 } from "@timeline/shared";
+
+function buildEventFilterQuery(filters?: EventFilters): string {
+  const qp = new URLSearchParams();
+  if (filters?.tagFilterIds?.length) qp.set("tagFilterIds", filters.tagFilterIds.join(","));
+  if (filters?.tagFilterMode) qp.set("tagFilterMode", filters.tagFilterMode);
+  if (filters?.textSearchQuery) qp.set("textSearchQuery", filters.textSearchQuery);
+  if (filters?.textSearchMode) qp.set("textSearchMode", filters.textSearchMode);
+  return qp.toString();
+}
 
 async function refreshAccessToken(): Promise<boolean> {
   try {
@@ -155,10 +165,14 @@ export const api = {
       }),
   },
   events: {
-    list: (timelineId?: number) =>
-      request<EventDto[]>(
-        timelineId ? `/api/events?timelineId=${timelineId}` : "/api/events",
-      ),
+    list: (timelineId?: number, filters?: EventFilters) => {
+      const qp = new URLSearchParams();
+      if (timelineId) qp.set("timelineId", String(timelineId));
+      const filterQs = buildEventFilterQuery(filters);
+      if (filterQs) new URLSearchParams(filterQs).forEach((v, k) => qp.set(k, v));
+      const qs = qp.toString();
+      return request<EventDto[]>(qs ? `/api/events?${qs}` : "/api/events");
+    },
     get: (id: number) => request<EventDto>(`/api/events/${id}`),
     create: (body: unknown) =>
       request<EventDto>("/api/events", { method: "POST", body: JSON.stringify(body) }),
@@ -262,18 +276,8 @@ export const api = {
     },
   },
   importExport: {
-    exportXlsx: async (filters?: {
-      tagFilterIds?: number[];
-      tagFilterMode?: "and" | "or";
-      textSearchQuery?: string;
-      textSearchMode?: "name" | "nameAndNotes";
-    }) => {
-      const qp = new URLSearchParams();
-      if (filters?.tagFilterIds?.length) qp.set("tagFilterIds", filters.tagFilterIds.join(","));
-      if (filters?.tagFilterMode) qp.set("tagFilterMode", filters.tagFilterMode);
-      if (filters?.textSearchQuery) qp.set("textSearchQuery", filters.textSearchQuery);
-      if (filters?.textSearchMode) qp.set("textSearchMode", filters.textSearchMode);
-      const qs = qp.toString();
+    exportXlsx: async (filters?: EventFilters) => {
+      const qs = buildEventFilterQuery(filters);
       const url = qs ? `/api/import-export/export?${qs}` : "/api/import-export/export";
 
       async function doFetch(): Promise<Response> {

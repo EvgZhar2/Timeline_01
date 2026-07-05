@@ -21,7 +21,8 @@ eventsRouter.get("/", authenticate, async (req, res, next) => {
       res.json([]);
       return;
     }
-    res.json(await svc.listEvents(timelineId, allowedIds));
+    const filters = svc.parseEventFilterQuery(req.query as Record<string, unknown>);
+    res.json(await svc.listEvents(timelineId, allowedIds, filters));
   } catch (e) {
     next(e);
   }

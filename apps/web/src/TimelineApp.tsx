@@ -15,7 +15,6 @@ import { sync, getPendingCount, initFromServer } from "@/services/syncService";
 import { useAuth } from "./auth/AuthContext";
 import { toDate } from "@timeline/shared";
 import type { TimelineDto } from "@timeline/shared";
-import type { EventDto } from "@timeline/shared";
 import type { ViewRange } from "./features/timeline/timeScale";
 
 export function TimelineApp() {
@@ -286,7 +285,8 @@ export function TimelineApp() {
   }, [highlightDependencies]);
 
   const handleExportPdf = useCallback(async () => {
-    let events = qc.getQueryData<EventDto[]>(["events"]) ?? [];
+    // Тег/текст фильтр применяется на сервере — запрашиваем уже отфильтрованный набор.
+    let events = await api.events.list(undefined, { tagFilterIds, tagFilterMode, textSearchQuery, textSearchMode });
     const tls = qc.getQueryData<TimelineDto[]>(["timelines"]) ?? [];
     const visibleIds = tls.filter((t) => t.visible).map((t) => t.id);
     // Same filtering as dependency "на экране" mode
@@ -296,22 +296,6 @@ export function TimelineApp() {
         const startMs = toDate(ev.startDate).getTime();
         const endMs = toDate(ev.endDate).getTime();
         return startMs <= viewRange.endMs && endMs >= viewRange.startMs;
-      });
-    }
-    if (tagFilterIds.length > 0) {
-      events = events.filter((ev) => {
-        const ids = ev.tags.map((t) => t.id);
-        return tagFilterMode === "and"
-          ? tagFilterIds.every((id) => ids.includes(id))
-          : tagFilterIds.some((id) => ids.includes(id));
-      });
-    }
-    if (textSearchQuery.trim()) {
-      const q = textSearchQuery.toLowerCase();
-      events = events.filter((ev) => {
-        const nameMatch = ev.name.toLowerCase().includes(q);
-        if (textSearchMode === "name") return nameMatch;
-        return nameMatch || (ev.notes ?? "").toLowerCase().includes(q);
       });
     }
 

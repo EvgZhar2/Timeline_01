@@ -66,9 +66,10 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
     queryKey: ["timelines"],
     queryFn: api.timelines.list,
   });
+  const eventFilters = { tagFilterIds, tagFilterMode, textSearchQuery, textSearchMode };
   const { data: events = [] } = useQuery({
-    queryKey: ["events"],
-    queryFn: () => api.events.list(),
+    queryKey: ["events", eventFilters],
+    queryFn: () => api.events.list(undefined, eventFilters),
   });
   const { data: timelineConfig } = useQuery({
     queryKey: ["timeline-config"],
@@ -186,24 +187,8 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
   const eventTrackPositions = useMemo(() => {
     const map = new Map<number, Map<number, number>>();
     for (const tl of visibleTimelines) {
-      const laneEvents = events.filter((ev) => {
-        const inTimeline = ev.timelines.some((t) => t.id === tl.id);
-        if (!inTimeline) return false;
-        if (tagFilterIds.length > 0) {
-          const tagIds = ev.tags.map((t) => t.id);
-          const matchesTags = tagFilterMode === "and"
-            ? tagFilterIds.every((id) => tagIds.includes(id))
-            : tagFilterIds.some((id) => tagIds.includes(id));
-          if (!matchesTags) return false;
-        }
-        if (textSearchQuery.trim()) {
-          const q = textSearchQuery.toLowerCase();
-          const nameMatch = ev.name.toLowerCase().includes(q);
-          if (textSearchMode === "name" && !nameMatch) return false;
-          if (textSearchMode === "nameAndNotes" && !nameMatch && !(ev.notes ?? "").toLowerCase().includes(q)) return false;
-        }
-        return true;
-      });
+      // Тег/текст фильтр уже применён на сервере (см. eventFilters выше) — здесь только привязка к таймлайну.
+      const laneEvents = events.filter((ev) => ev.timelines.some((t) => t.id === tl.id));
       const trackMap = assignEventTracks(laneEvents);
       for (const [evId, trackIdx] of trackMap) {
         if (!map.has(evId)) map.set(evId, new Map());
@@ -211,7 +196,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
       }
     }
     return map;
-  }, [events, visibleTimelines, tagFilterIds, tagFilterMode, textSearchQuery, textSearchMode]);
+  }, [events, visibleTimelines]);
 
   return (
     <div
@@ -342,29 +327,8 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
         {visibleTimelines.map((tl, li) => {
           const y0 = padding.top + li * (laneH + GAP);
           const yMid = y0 + laneH / 2;
-          const laneEvents = events.filter((ev) => {
-            const inTimeline = ev.timelines.some((t) => t.id === tl.id);
-            if (!inTimeline) return false;
-
-            // Tag filter
-            if (tagFilterIds.length > 0) {
-              const tagIds = ev.tags.map((t) => t.id);
-              const matchesTags = tagFilterMode === "and"
-                ? tagFilterIds.every((id) => tagIds.includes(id))
-                : tagFilterIds.some((id) => tagIds.includes(id));
-              if (!matchesTags) return false;
-            }
-
-            // Text filter
-            if (textSearchQuery.trim()) {
-              const q = textSearchQuery.toLowerCase();
-              const nameMatch = ev.name.toLowerCase().includes(q);
-              if (textSearchMode === "name" && !nameMatch) return false;
-              if (textSearchMode === "nameAndNotes" && !nameMatch && !(ev.notes ?? "").toLowerCase().includes(q)) return false;
-            }
-
-            return true;
-          });
+          // Тег/текст фильтр уже применён на сервере (см. eventFilters выше) — здесь только привязка к таймлайну.
+          const laneEvents = events.filter((ev) => ev.timelines.some((t) => t.id === tl.id));
 
           const trackMap = assignEventTracks(laneEvents);
 

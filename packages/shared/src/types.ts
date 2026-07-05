@@ -165,4 +165,12 @@ export interface ImportResult {
   errors: { row: number; message: string }[];
 }
 
+/** Фильтр событий по тегам и тексту — используется и на API, и на клиенте. */
+export interface EventFilters {
+  tagFilterIds?: number[];
+  tagFilterMode?: "and" | "or";
+  textSearchQuery?: string;
+  textSearchMode?: "name" | "nameAndNotes";
+}
+
 
