@@ -345,12 +345,12 @@ function buildHtml(
 </head>
 <body>
   <div class="title">Хронология событий</div>
-  <div class="subtitle">Экспорт из pretty-timeline.ru</div>
+  <div class="subtitle">Экспорт из timeline</div>
   ${titleMeta ? `<table class="meta-table">${titleMeta.timelines?.length ? `<tr><td>Таймлайны</td><td>${titleMeta.timelines.map(escapeHtml).join(", ")}</td></tr>` : ""}${titleMeta.dateRange ? `<tr><td>Период</td><td>${escapeHtml(titleMeta.dateRange)}</td></tr>` : ""}${titleMeta.filters ? `<tr><td>Фильтры</td><td>${escapeHtml(titleMeta.filters)}</td></tr>` : ""}</table>` : ""}
   ${timelineHtml ? "" : '<div class="page-break"></div>'}
   ${timelineHtml}
   ${eventsHtml}
-  <div class="footer">Создано в pretty-timeline.ru</div>
+  <div class="footer">Создано в Timeline</div>
 </body>
 </html>`;
 }

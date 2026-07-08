@@ -57,7 +57,7 @@ rclone config
 ### 3. Перенос конфига на сервер
 
 ```bash
-scp ~/.config/rclone/rclone.conf root@pretty-timeline.ru:/root/.config/rclone/rclone.conf
+scp ~/.config/rclone/rclone.conf root@your-domain.com:/root/.config/rclone/rclone.conf
 ```
 
 ### 4. Проверка

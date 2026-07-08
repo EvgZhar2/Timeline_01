@@ -10,7 +10,7 @@ description: |
 
 # Deploy to Production
 
-Server: `pretty-timeline.ru`
+Server: `your-domain.com`
 User: `root`
 SSH key: `~/.ssh/id_ed25519` (уже добавлен в GitHub и на сервере)
 Path: `/opt/timeline`
@@ -18,7 +18,7 @@ PM2 process: `timeline-api`
 
 ## Шаги деплоя
 
-1. Подключиться: `ssh root@pretty-timeline.ru`
+1. Подключиться: `ssh root@your-domain.com`
 2. Перейти: `cd /opt/timeline`
 3. **Pull:** `git pull`
 4. **Build shared:** `npm run build -w @timeline/shared`
