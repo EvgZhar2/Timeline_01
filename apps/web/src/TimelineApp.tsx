@@ -71,6 +71,11 @@ export function TimelineApp() {
 
   useEffect(() => {
     if (!isMobile) return;
+    void navigator.storage?.persist?.().catch(() => {});
+  }, [isMobile]);
+
+  useEffect(() => {
+    if (!isMobile) return;
     const onPop = () => {
       if (!overlayOpenRef.current) return;
       setMoreOpen(false);
