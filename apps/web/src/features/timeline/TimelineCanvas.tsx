@@ -25,6 +25,8 @@ interface TimelineCanvasProps {
   initialRange?: ViewRange | null;
   onRangeChange?: (range: ViewRange) => void;
   highlightDependencies?: boolean;
+  /** Mobile shell: declutter labels/ticks even on wide unfolded screens */
+  compact?: boolean;
 }
 
 const TRACK_COLORS = ["#2563eb", "#3b82f6", "#60a5fa", "#93c5fd", "#bfdbfe"];
@@ -46,7 +48,7 @@ function lightenColor(hex: string, mix: number): string {
   ].map(toHex).join("")}`;
 }
 
-export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, textSearchMode, onEventClick, onEmptyClick, initialRange, onRangeChange, highlightDependencies = true }: TimelineCanvasProps) {
+export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, textSearchMode, onEventClick, onEmptyClick, initialRange, onRangeChange, highlightDependencies = true, compact = false }: TimelineCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 1200, h: 600 });
   const [range, setRange] = useState<ViewRange | null>(null);
@@ -156,7 +158,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
 
   const ticks = generateTicks(effectiveRange, innerW);
   const isCompactCanvas = innerW < 520;
-  const isCompactLabels = innerW < 700;
+  const isCompactLabels = compact || innerW < 700;
   const tickLabels = isCompactLabels
     ? ticks.reduce<typeof ticks>((acc, t) => {
         const last = acc[acc.length - 1];
@@ -344,10 +346,13 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
           const labelItems = laneEvents.map((ev) => {
             const sx = padding.left + xForTime(toDate(ev.startDate).getTime(), effectiveRange, innerW);
             const ex = padding.left + xForTime(toDate(ev.endDate).getTime(), effectiveRange, innerW);
+            const rawName = isCompactLabels && ev.name.length > 20
+              ? `${ev.name.slice(0, 19)}…`
+              : ev.name;
             return {
               id: ev.id,
               x: ev.startDate === ev.endDate ? sx : (sx + ex) / 2,
-              text: ev.name,
+              text: rawName,
             };
           });
           // On narrow (mobile) canvases skip labels that would collide horizontally
@@ -356,7 +361,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                 .sort((a, b) => a.x - b.x)
                 .reduce<typeof labelItems>((acc, item) => {
                   const last = acc[acc.length - 1];
-                  if (!last || item.x - last.x >= 84) acc.push(item);
+                  if (!last || item.x - last.x >= 132) acc.push(item);
                   return acc;
                 }, [])
             : labelItems;
@@ -414,8 +419,11 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                 const isHover = (hovered?.eventId === ev.id && hovered?.timelineId === tl.id) || (activeEventId?.eventId === ev.id && activeEventId?.timelineId === tl.id);
                 const isConnected = highlightDependencies && (hovered !== null || activeEventId !== null) && !isHover && connectedEventIds.has(ev.id);
                 const isThick = thicknessMap.get(ev.id) === "thick";
-                const labelX = isPoint ? x1 : (x1 + x2) / 2;
+                const rawLabelX = isPoint ? x1 : (x1 + x2) / 2;
                 const label = labels.find((l) => l.id === ev.id);
+                const labelX = isCompactLabels
+                  ? Math.min(Math.max(rawLabelX, padding.left + 66), size.w - padding.right - 66)
+                  : rawLabelX;
                 const trackIdx = trackMap.get(ev.id) ?? 0;
                 const ly = label ? labelY(label.row, yMid) : yMid - 20;
                 const eventY = yMid + trackIdx * 14;
@@ -623,7 +631,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                     {label && (
                       <>
                         <line
-                          x1={labelX}
+                          x1={rawLabelX}
                           y1={eventY}
                           x2={labelX}
                           y2={ly + 12}

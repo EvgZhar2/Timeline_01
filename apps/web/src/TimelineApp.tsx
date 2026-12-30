@@ -474,6 +474,7 @@ export function TimelineApp() {
                 initialRange={viewRange}
                 onRangeChange={handleRangeChange}
                 highlightDependencies={highlightDependencies}
+                compact
               />
             </div>
           ) : (
