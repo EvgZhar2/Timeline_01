@@ -81,7 +81,7 @@ export function Sheet({
           style={dragY > 0 ? { transform: `translateY(${dragY}px)`, transition: "none" } : undefined}
         >
           <div
-            className="flex shrink-0 cursor-grab touch-none justify-center pb-1 pt-2.5"
+            className="mobile-sheet-handle flex shrink-0 cursor-grab touch-none justify-center pb-1 pt-2.5"
             onTouchStart={onTouchStart}
             onTouchMove={onTouchMove}
             onTouchEnd={onTouchEnd}
@@ -89,19 +89,19 @@ export function Sheet({
             <span className="h-1.5 w-10 rounded-full bg-slate-300" />
           </div>
 
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 pb-3 pt-1">
-            <h2 className="min-w-0 truncate text-lg font-semibold text-slate-900">{title}</h2>
+          <div className="mobile-sheet-header flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 pb-3 pt-1">
+            <h2 className="mobile-sheet-title min-w-0 truncate text-lg font-semibold text-slate-900">{title}</h2>
             <button
               type="button"
               aria-label="Закрыть"
               onClick={() => onOpenChange(false)}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:bg-slate-200"
+              className="mobile-sheet-close flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:bg-slate-200"
             >
               <X size={18} />
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto overscroll-contain p-4">{children}</div>
+          <div className="mobile-sheet-body flex-1 overflow-y-auto overscroll-contain p-4">{children}</div>
           {footer && (
             <div className="mobile-sheet-footer shrink-0 border-t border-slate-200 bg-white px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3">
               {footer}

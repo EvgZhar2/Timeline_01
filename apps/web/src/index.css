@@ -333,3 +333,61 @@ body {
 }
 
 
+
+/* Landscape phones / short foldable windows: make bottom sheets use almost
+   the whole height and keep chrome compact so description content gets room. */
+@media (orientation: landscape) and (max-height: 700px) {
+  .mobile-sheet-panel {
+    max-height: calc(100dvh - 8px);
+    bottom: 4px;
+    width: min(680px, calc(100vw - 16px));
+    border-radius: 20px;
+  }
+
+  .mobile-sheet-handle {
+    display: none;
+  }
+
+  .mobile-sheet-header {
+    padding: 6px 12px;
+  }
+
+  .mobile-sheet-title {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  .mobile-sheet-close {
+    height: 32px;
+    width: 32px;
+  }
+
+  .mobile-sheet-body {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 12px;
+  }
+
+  .mobile-event-tabs {
+    flex-shrink: 0;
+    margin-bottom: 6px;
+  }
+
+  .mobile-event-tabs button {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    font-size: 13px;
+  }
+
+  .mobile-sheet-footer {
+    padding: 6px 12px calc(env(safe-area-inset-bottom) + 6px);
+  }
+
+  .mobile-sheet-panel .mobile-sheet-footer button {
+    min-height: 44px;
+  }
+
+  .event-edit-desc .overflow-y-auto {
+    max-height: min(38dvh, 210px) !important;
+  }
+}

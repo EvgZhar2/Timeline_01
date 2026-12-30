@@ -596,7 +596,7 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
     >
       {/* Tabs (edit mode only) */}
       {mode === "edit" && (
-        <div className="mb-3 flex border-b border-slate-200">
+        <div className="mobile-event-tabs mb-3 flex border-b border-slate-200">
           <button
             className={`px-3 py-2 text-sm font-medium ${
               activeTab === "main"
@@ -698,7 +698,7 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
             <MarkdownEditor
               value={notes}
               onChange={setNotes}
-              className="mt-1"
+              className="event-edit-desc mt-1"
               maxH="140px"
             />
           </div>
@@ -825,11 +825,12 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
         </div>
       ) : mode === "edit" && activeTab === "description" ? (
         /* === EDIT MODE - DESCRIPTION TAB === */
-        <div className="flex h-full flex-col">
+        <div className="flex h-full min-h-0 flex-1 flex-col">
           <MarkdownEditor
             value={notes}
             onChange={setNotes}
-            className="flex-1 min-h-0"
+            className="min-h-0 flex-1"
+            fill
           />
           <div className="mt-2 flex justify-end gap-2">
             <button
@@ -899,7 +900,7 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
             <MarkdownEditor
               value={notes}
               onChange={setNotes}
-              className="mt-1"
+              className="event-edit-desc mt-1"
               maxH="100px"
             />
           </div>

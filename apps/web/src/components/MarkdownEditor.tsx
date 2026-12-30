@@ -23,6 +23,8 @@ interface MarkdownEditorProps {
   placeholder?: string;
   className?: string;
   maxH?: string;
+  /** Stretch editor body to fill the remaining height of a flex parent. */
+  fill?: boolean;
 }
 
 function ToolbarButton({
@@ -57,6 +59,7 @@ export function MarkdownEditor({
   placeholder,
   className,
   maxH,
+  fill,
 }: MarkdownEditorProps) {
   const lastMdRef = useRef(value);
 
@@ -143,7 +146,10 @@ export function MarkdownEditor({
         </ToolbarButton>
       </div>
       <div
-        className={cn("overflow-y-auto p-2", !maxH && "min-h-[120px]")}
+        className={cn(
+          "overflow-y-auto p-2",
+          fill ? "min-h-0 flex-1" : !maxH && "min-h-[120px]",
+        )}
         style={maxH ? { maxHeight: maxH } : undefined}
       >
         <EditorContent editor={editor} />
