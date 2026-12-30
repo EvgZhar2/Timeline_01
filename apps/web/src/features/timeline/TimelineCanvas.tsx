@@ -63,6 +63,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
   const wasDraggedRef = useRef(false);
   const isTouchRef = useRef(false);
   const pinchRef = useRef<{ dist: number; spanMs: number; centerMs: number } | null>(null);
+  const multiTouchRef = useRef(false);
 
   const { data: timelines = [] } = useQuery({
     queryKey: ["timelines"],
@@ -254,6 +255,14 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
         if (e.touches.length === 2) {
           e.preventDefault();
           isTouchRef.current = true;
+          multiTouchRef.current = true;
+          // Multi-touch must not leave tooltips/popups open
+          if (hoverTimeoutRef.current) { clearTimeout(hoverTimeoutRef.current); hoverTimeoutRef.current = null; }
+          if (pendingTimeoutRef.current) { clearTimeout(pendingTimeoutRef.current); pendingTimeoutRef.current = null; }
+          pendingHoverRef.current = null;
+          tooltipOwnerRef.current = null;
+          setHovered(null);
+          setActiveEventId(null);
           const t1 = e.touches[0], t2 = e.touches[1];
           const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
           const cx = (t1.clientX + t2.clientX) / 2;
@@ -286,11 +295,18 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
           pinchRef.current.dist = dist;
         }
       }}
-      onTouchEnd={() => {
+      onTouchEnd={(e) => {
         pinchRef.current = null;
+        if (e.touches.length === 0) multiTouchRef.current = false;
+      }}
+      onTouchCancel={() => {
+        pinchRef.current = null;
+        multiTouchRef.current = false;
+        dragRef.current = null;
+        setIsDragging(false);
       }}
       onClick={(e) => {
-        if (wasDraggedRef.current) return;
+        if (wasDraggedRef.current || multiTouchRef.current) return;
         if (activeEventId) { setActiveEventId(null); return; }
         const rect = containerRef.current?.getBoundingClientRect();
         if (!rect) return;
@@ -520,6 +536,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                           onPointerDown={(e) => {
                             if (e.pointerType === "touch") {
                               e.stopPropagation();
+                              if (!e.isPrimary || multiTouchRef.current || pinchRef.current) return;
                               const rect = containerRef.current!.getBoundingClientRect();
                               const hitX = e.clientX - rect.left;
                               setActiveEventId(prev =>
@@ -529,6 +546,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (wasDraggedRef.current || multiTouchRef.current) return;
                             onEventClick(ev.id);
                           }}
                         />
@@ -623,6 +641,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                           onPointerDown={(e) => {
                             if (e.pointerType === "touch") {
                               e.stopPropagation();
+                              if (!e.isPrimary || multiTouchRef.current || pinchRef.current) return;
                               const rect = containerRef.current!.getBoundingClientRect();
                               const hitX = e.clientX - rect.left;
                               setActiveEventId(prev =>
@@ -632,6 +651,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (wasDraggedRef.current || multiTouchRef.current) return;
                             onEventClick(ev.id);
                           }}
                         />
@@ -703,6 +723,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                           onPointerDown={(e) => {
                             if (e.pointerType === "touch") {
                               e.stopPropagation();
+                              if (!e.isPrimary || multiTouchRef.current || pinchRef.current) return;
                               const rect = containerRef.current!.getBoundingClientRect();
                               const hitX = e.clientX - rect.left;
                               setActiveEventId(prev =>
@@ -712,6 +733,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (wasDraggedRef.current || multiTouchRef.current) return;
                             onEventClick(ev.id);
                           }}
                         />
@@ -927,7 +949,13 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                 }}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (wasDraggedRef.current || multiTouchRef.current) return;
                   onEventClick(ev.id);
+                }}
+                onPointerDown={(e) => {
+                  if (e.pointerType === "touch" && (!e.isPrimary || multiTouchRef.current || pinchRef.current)) {
+                    e.stopPropagation();
+                  }
                 }}
                 style={{
                 background: "white",
