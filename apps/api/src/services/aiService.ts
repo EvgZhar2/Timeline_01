@@ -3,8 +3,8 @@ import { getSettings } from "./settings/settingsService.js";
 const YANDEXGPT_API_KEY = process.env.YANDEXGPT_API_KEY ?? "";
 const YANDEXGPT_FOLDER_ID = process.env.YANDEXGPT_FOLDER_ID ?? "";
 const MODEL_URI = YANDEXGPT_FOLDER_ID
-  ? `gpt://${YANDEXGPT_FOLDER_ID}/yandexgpt-5-lite`
-  : "yandexgpt-5-lite";
+  ? `gpt://${YANDEXGPT_FOLDER_ID}/yandexgpt-lite`
+  : "yandexgpt-lite";
 
 interface AvailableTag {
   id: number;
