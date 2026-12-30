@@ -157,4 +157,118 @@ body {
   font-weight: 600 !important;
 }
 
+/* ── Mobile (Android-like) shell ─────────────────────────────────────────── */
+
+.mobile-app {
+  background: #f8fafc;
+  color: #0f172a;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.mobile-app input,
+.mobile-app textarea,
+.mobile-app select,
+.mobile-app [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  font-size: 16px;
+}
+
+.mobile-app button {
+  min-height: 0;
+}
+
+.mobile-area-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 4px center;
+  padding-right: 20px;
+}
+
+.mobile-filter-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.mobile-filter-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-sheet-backdrop {
+  animation: mobile-fade-in 0.18s ease-out both;
+}
+
+.mobile-sheet-panel {
+  animation: mobile-sheet-up 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+
+@keyframes mobile-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mobile-sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.mobile-sheet-panel .mobile-sheet-footer > div {
+  flex-wrap: wrap;
+}
+
+.mobile-sheet-panel .mobile-sheet-footer button {
+  min-height: 44px;
+}
+
+/* Timeline touch controls: horizontal row bottom-left, FAB stays bottom-right */
+.mobile-app .zoom-controls {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  left: 12px;
+  right: auto;
+  bottom: 12px;
+}
+
+.mobile-app .zoom-controls > div {
+  display: none;
+}
+
+.mobile-app .zoom-controls button {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+}
+
+.mobile-app .zoom-controls button:active {
+  transform: scale(0.94);
+}
+
+.mobile-event-list {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.mobile-event-list::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-fab:active {
+  transform: scale(0.94);
+}
+
+/* Make tabs/forms inside bottom sheets comfortable on narrow screens */
+.mobile-sheet-panel .overflow-x-auto,
+.mobile-sheet-panel [class*="overflow-x-auto"] {
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-sheet-panel .space-y-6 > section,
+.mobile-sheet-panel .space-y-4 > section {
+  min-width: 0;
+}
+
 

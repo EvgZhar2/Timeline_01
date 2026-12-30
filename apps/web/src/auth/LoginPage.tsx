@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "./AuthContext";
 
@@ -9,6 +9,8 @@ const OAUTH_PROVIDERS = [
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
   const { setAuth } = useAuth();
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
@@ -25,7 +27,7 @@ export function LoginPage() {
     try {
       const response = await api.auth.login({ login, password });
       setAuth(response.user, response.currentDataAreaId);
-      navigate("/");
+      navigate(from?.pathname ? `${from.pathname}${from.search ?? ""}` : "/");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Ошибка входа";
       setError(msg);

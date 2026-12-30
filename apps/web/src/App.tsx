@@ -19,6 +19,14 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/auth/callback" element={<OAuthCallbackPage />} />
       <Route
+        path="/m/*"
+        element={
+          <AuthGuard>
+            <TimelineApp />
+          </AuthGuard>
+        }
+      />
+      <Route
         path="/admin"
         element={
           <AuthGuard>

@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { api } from "@/api/client";
 import { TopBar } from "./components/TopBar";
+import { MobileTopBar } from "./mobile/MobileTopBar";
+import { MobileBottomNav } from "./mobile/MobileBottomNav";
+import { MobileFilterBar } from "./mobile/MobileFilterBar";
+import { MobileEventList } from "./mobile/MobileEventList";
+import { MobileMoreSheet } from "./mobile/MobileMoreSheet";
 import { EventSheet } from "./features/events/EventSheet";
 import { EventGrid, EventDetailPanel, AttachmentsPanel } from "./features/eventGrid";
 import { SettingsSheet } from "./features/settings/SettingsSheet";
@@ -19,11 +26,14 @@ import type { ViewRange } from "./features/timeline/timeScale";
 
 export function TimelineApp() {
   const qc = useQueryClient();
+  const routeLocation = useLocation();
+  const isMobile = routeLocation.pathname === "/m" || routeLocation.pathname.startsWith("/m/");
   const { currentDataAreaId, setSettings } = useAuth();
   const [timelinesOpen, setTimelinesOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [eventSheet, setEventSheet] = useState<
     | { mode: "create"; initialDate?: string; initialTimelineId?: number }
     | { mode: "edit"; id: number }
@@ -356,6 +366,13 @@ export function TimelineApp() {
     await api.pdfExport.exportPdf(events, tls, visibleIds, timelineSvg, titleMeta);
   }, [qc, viewRange, tagFilterIds, tagFilterMode, textSearchQuery, textSearchMode]);
 
+  const handleExportXlsx = useCallback(() => api.importExport.exportXlsx({
+    tagFilterIds: tagFilterIds.length > 0 ? tagFilterIds : undefined,
+    tagFilterMode: tagFilterIds.length > 0 ? tagFilterMode : undefined,
+    textSearchQuery: textSearchQuery || undefined,
+    textSearchMode: textSearchQuery ? textSearchMode : undefined,
+  }), [tagFilterIds, tagFilterMode, textSearchQuery, textSearchMode]);
+
   // Clear all saved UI settings
   const handleClearSettings = useCallback(() => {
     setViewRange(null);
@@ -382,6 +399,140 @@ export function TimelineApp() {
     setTagFilterIds((prev) => prev.filter((id) => id !== tagId));
   };
 
+  const filterCount = tagFilterIds.length + (textSearchQuery ? 1 : 0);
+
+  if (isMobile) {
+    return (
+      <div className="mobile-app relative flex h-[100dvh] flex-col overflow-hidden bg-slate-50">
+        <MobileTopBar onProfile={() => setProfileOpen(true)} />
+
+        <MobileFilterBar
+          tagFilterIds={tagFilterIds}
+          tagFilterMode={tagFilterMode}
+          textSearchQuery={textSearchQuery}
+          onRemoveTag={handleRemoveTag}
+          onRemoveTextSearch={() => setTextSearchQuery("")}
+          onReset={() => {
+            setTagFilterIds([]);
+            setTagFilterMode("or");
+            setTextSearchQuery("");
+            setTextSearchMode("name");
+          }}
+          onSearch={() => setSearchOpen(true)}
+        />
+
+        <main className="relative min-h-0 flex-1 overflow-hidden">
+          {viewMode === "timeline" ? (
+            <div className="h-full w-full">
+              <TimelineCanvas
+                tagFilterIds={tagFilterIds}
+                tagFilterMode={tagFilterMode}
+                textSearchQuery={textSearchQuery}
+                textSearchMode={textSearchMode}
+                onEventClick={(id) => setEventSheet({ mode: "edit", id })}
+                onEmptyClick={(date, timelineId) =>
+                  setEventSheet({ mode: "create", initialDate: date, initialTimelineId: timelineId })
+                }
+                initialRange={viewRange}
+                onRangeChange={handleRangeChange}
+                highlightDependencies={highlightDependencies}
+              />
+            </div>
+          ) : (
+            <MobileEventList
+              tagFilterIds={tagFilterIds}
+              tagFilterMode={tagFilterMode}
+              textSearchQuery={textSearchQuery}
+              textSearchMode={textSearchMode}
+              onEventClick={(id) => setEventSheet({ mode: "edit", id })}
+            />
+          )}
+
+          <button
+            type="button"
+            aria-label="Добавить событие"
+            onClick={() => setEventSheet({ mode: "create" })}
+            className="mobile-fab absolute bottom-4 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-600/30 transition active:scale-95"
+          >
+            <Plus size={28} strokeWidth={2.4} />
+          </button>
+        </main>
+
+        <MobileBottomNav
+          viewMode={viewMode}
+          onViewModeChange={(mode) => {
+            setViewMode(mode);
+            if (mode !== "grid") setSelectedEventId(null);
+          }}
+          onSearch={() => setSearchOpen(true)}
+          onMore={() => setMoreOpen(true)}
+          filterCount={filterCount}
+          moreOpen={moreOpen}
+        />
+
+        <MobileMoreSheet
+          open={moreOpen}
+          onOpenChange={setMoreOpen}
+          onTimelines={() => setTimelinesOpen(true)}
+          onSettings={() => setSettingsOpen(true)}
+          onProfile={() => setProfileOpen(true)}
+          onExport={handleExportXlsx}
+          onExportPdf={handleExportPdf}
+        />
+
+        <TimelinesSheet open={timelinesOpen} onOpenChange={setTimelinesOpen} />
+        <SettingsSheet
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          savedViewRange={viewRange}
+          savedTagFilterIds={tagFilterIds}
+          savedTagFilterMode={tagFilterMode}
+          textSearchQuery={textSearchQuery}
+          textSearchMode={textSearchMode}
+          showTagsOnTimeline={showTagsOnTimeline}
+          onShowTagsOnTimelineChange={setShowTagsOnTimeline}
+          highlightDependencies={highlightDependencies}
+          onHighlightDependenciesChange={setHighlightDependencies}
+          onClearSettings={handleClearSettings}
+        />
+        <ProfileSheet open={profileOpen} onOpenChange={setProfileOpen} />
+        <TagSearch
+          open={searchOpen}
+          onOpenChange={setSearchOpen}
+          selectedTagIds={tagFilterIds}
+          mode={tagFilterMode}
+          textSearchQuery={textSearchQuery}
+          textSearchMode={textSearchMode}
+          onApply={(ids, m, tq, tm) => {
+            setTagFilterIds(ids);
+            setTagFilterMode(m);
+            setTextSearchQuery(tq);
+            setTextSearchMode(tm);
+          }}
+          onReset={() => {
+            setTagFilterIds([]);
+            setTagFilterMode("or");
+            setTextSearchQuery("");
+            setTextSearchMode("name");
+          }}
+        />
+        {eventSheet && (
+          <EventSheet
+            mode={eventSheet.mode}
+            eventId={eventSheet.mode === "edit" ? eventSheet.id : undefined}
+            initialDate={eventSheet.mode === "create" ? eventSheet.initialDate : undefined}
+            initialTimelineId={eventSheet.mode === "create" ? eventSheet.initialTimelineId : undefined}
+            onClose={() => setEventSheet(null)}
+            onSaveSuccess={(id) => setEventSheet({ mode: "edit", id })}
+            onNavigateToEvent={(id) => setEventSheet({ mode: "edit", id })}
+            filterState={{ tagFilterIds, tagFilterMode, textSearchQuery, textSearchMode, viewRange, visibleTimelineIds }}
+          />
+        )}
+        <SyncErrorDialog />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-screen flex-col">
       <TopBar
@@ -391,13 +542,8 @@ export function TimelineApp() {
         onSearch={() => setSearchOpen(true)}
         onProfile={() => setProfileOpen(true)}
         onExportPdf={handleExportPdf}
-        onExport={() => api.importExport.exportXlsx({
-          tagFilterIds: tagFilterIds.length > 0 ? tagFilterIds : undefined,
-          tagFilterMode: tagFilterIds.length > 0 ? tagFilterMode : undefined,
-          textSearchQuery: textSearchQuery || undefined,
-          textSearchMode: textSearchQuery ? textSearchMode : undefined,
-        })}
-        filterCount={tagFilterIds.length + (textSearchQuery ? 1 : 0)}
+        onExport={handleExportXlsx}
+        filterCount={filterCount}
         viewMode={viewMode}
         onViewModeChange={(mode) => { setViewMode(mode); if (mode !== "grid") setSelectedEventId(null); }}
       />

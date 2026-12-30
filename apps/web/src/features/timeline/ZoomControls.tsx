@@ -16,7 +16,7 @@ const btnDisabled =
 
 export function ZoomControls({ onZoomIn, onZoomOut, onScrollBack, onScrollForward, zoomInDisabled, zoomOutDisabled }: ZoomControlsProps) {
   return (
-    <div className="absolute bottom-6 right-6 grid grid-cols-3 gap-[2.94px]">
+    <div className="zoom-controls absolute bottom-6 right-6 grid grid-cols-3 gap-[2.94px]">
       <div />
       <button
         type="button"
