@@ -156,7 +156,8 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
 
   const ticks = generateTicks(effectiveRange, innerW);
   const isCompactCanvas = innerW < 520;
-  const tickLabels = isCompactCanvas
+  const isCompactLabels = innerW < 700;
+  const tickLabels = isCompactLabels
     ? ticks.reduce<typeof ticks>((acc, t) => {
         const last = acc[acc.length - 1];
         if (!last || t.x - last.x >= 56) acc.push(t);
@@ -350,7 +351,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
             };
           });
           // On narrow (mobile) canvases skip labels that would collide horizontally
-          const compactLabelItems = isCompactCanvas
+          const compactLabelItems = isCompactLabels
             ? labelItems
                 .sort((a, b) => a.x - b.x)
                 .reduce<typeof labelItems>((acc, item) => {

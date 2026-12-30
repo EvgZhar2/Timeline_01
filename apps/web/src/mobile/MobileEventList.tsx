@@ -72,7 +72,7 @@ export function MobileEventList({
           {hasFilters ? "Нет событий, соответствующих фильтрам" : "Пока нет событий"}
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="mobile-event-cards">
           {sorted.map((ev) => {
             const excerpt = plainExcerpt(ev.notes);
             const deps = ev.dependencies?.length ?? 0;
