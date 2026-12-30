@@ -353,6 +353,14 @@ export function TimelineApp() {
     const svgEl = container?.querySelector("svg");
     if (svgEl) {
       const clone = svgEl.cloneNode(true) as SVGSVGElement;
+      // Lock the exported SVG to the exact canvas viewport so content that is
+      // panned/zoomed outside the visible area is clipped in the PDF as well.
+      const svgW = clone.getAttribute("width") || String(svgEl.getBoundingClientRect().width);
+      const svgH = clone.getAttribute("height") || String(svgEl.getBoundingClientRect().height);
+      if (!clone.getAttribute("viewBox")) {
+        clone.setAttribute("viewBox", `0 0 ${svgW} ${svgH}`);
+      }
+      clone.setAttribute("preserveAspectRatio", "xMidYMid meet");
       clone.querySelectorAll("foreignObject").forEach((fo) => fo.remove());
       for (const imgEl of Array.from(clone.querySelectorAll("image"))) {
         const href = imgEl.getAttribute("href") || imgEl.getAttributeNS("http://www.w3.org/1999/xlink", "href");

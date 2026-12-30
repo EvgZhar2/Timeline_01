@@ -347,7 +347,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
         onEmptyClick(displayDate, targetTimelineId);
       }}
     >
-      <svg width={size.w} height={size.h} className="select-none">
+      <svg width={size.w} height={size.h} viewBox={`0 0 ${size.w} ${size.h}`} className="select-none">
         <defs>
           {TRACK_COLORS.map((color, i) => (
             <linearGradient key={i} id={`rangeGrad-${i}`} x1="0" y1="0" x2="1" y2="0">

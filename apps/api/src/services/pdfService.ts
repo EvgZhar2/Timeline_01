@@ -330,9 +330,15 @@ function buildHtml(
     page-break-inside: avoid;
     margin: 3mm 0;
   }
+  .timeline-svg-container {
+    overflow: hidden;
+  }
   .timeline-svg-container svg {
+    display: block;
     width: 100%;
     height: auto;
+    max-width: 100%;
+    overflow: hidden;
   }
   .timeline-section { margin-bottom: 10mm; }
   .timeline-header {
