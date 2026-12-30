@@ -1,14 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Link2, RefreshCw } from "lucide-react";
-import { formatDisplay } from "@timeline/shared";
+import { formatDisplay, toDate } from "@timeline/shared";
 import { api } from "@/api/client";
 import type { EventFilters } from "@timeline/shared";
+import { computeInitialRange, type ViewRange } from "@/features/timeline/timeScale";
 
 interface MobileEventListProps {
   tagFilterIds: number[];
   tagFilterMode: "and" | "or";
   textSearchQuery: string;
   textSearchMode: "name" | "nameAndNotes";
+  viewRange: ViewRange | null;
+  visibleTimelineIds: number[];
   onEventClick: (eventId: number) => void;
 }
 
@@ -26,6 +29,8 @@ export function MobileEventList({
   tagFilterMode,
   textSearchQuery,
   textSearchMode,
+  viewRange,
+  visibleTimelineIds,
   onEventClick,
 }: MobileEventListProps) {
   const filters: EventFilters = { tagFilterIds, tagFilterMode, textSearchQuery, textSearchMode };
@@ -34,8 +39,19 @@ export function MobileEventList({
     queryFn: () => api.events.list(undefined, filters),
   });
 
-  const sorted = [...events].sort((a, b) => a.startDate.localeCompare(b.startDate));
-  const hasFilters = tagFilterIds.length > 0 || Boolean(textSearchQuery.trim());
+  // Mirror exactly what the timeline displays: only events on visible
+  // timelines and intersecting the current visible time range.
+  const effectiveRange = viewRange ?? computeInitialRange(
+    events.map((e) => ({ start: e.startDate, end: e.endDate })),
+  );
+  const visibleEvents = events.filter((ev) => {
+    if (!ev.timelines.some((t) => visibleTimelineIds.includes(t.id))) return false;
+    const startMs = toDate(ev.startDate).getTime();
+    const endMs = toDate(ev.endDate).getTime();
+    return startMs <= effectiveRange.endMs && endMs >= effectiveRange.startMs;
+  });
+  const sorted = [...visibleEvents].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const hasFilters = tagFilterIds.length > 0 || Boolean(textSearchQuery.trim()) || viewRange !== null;
 
   if (isLoading) {
     return (

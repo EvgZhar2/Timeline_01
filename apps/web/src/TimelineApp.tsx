@@ -491,6 +491,8 @@ export function TimelineApp() {
               tagFilterMode={tagFilterMode}
               textSearchQuery={textSearchQuery}
               textSearchMode={textSearchMode}
+              viewRange={viewRange}
+              visibleTimelineIds={visibleTimelineIds}
               onEventClick={(id) => setEventSheet({ mode: "edit", id })}
             />
           )}
