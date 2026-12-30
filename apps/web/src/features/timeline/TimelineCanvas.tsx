@@ -391,8 +391,10 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
             };
           });
           // On narrow (mobile) canvases skip labels that would collide horizontally
+          // and never pull labels of off-screen events onto the canvas edges.
           const compactLabelItems = isCompactLabels
             ? labelItems
+                .filter((item) => item.x >= padding.left + 4 && item.x <= padding.left + innerW - 4)
                 .sort((a, b) => a.x - b.x)
                 .reduce<typeof labelItems>((acc, item) => {
                   const last = acc[acc.length - 1];
