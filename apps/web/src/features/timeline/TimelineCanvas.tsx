@@ -3,7 +3,7 @@ import { dependencyTypeLabel, formatCenturyYear, formatDisplay, fromStorage, toD
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/api/client";
 import { assignBarThickness, assignEventTracks } from "./eventLayout";
-import { LABEL_ROW_HEIGHT, labelY, layoutLabels } from "./labelLayout";
+import { LABEL_ROW_HEIGHT, labelWidth, labelY, layoutLabels } from "./labelLayout";
 import { ZoomControls } from "./ZoomControls";
 import { MarkdownView } from "@/components/MarkdownView";
 import {
@@ -393,17 +393,27 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
           // On narrow (mobile) canvases never pull labels of off-screen events onto the edges.
           // Lay out all visible labels in rows and only drop those that don't fit vertically,
           // so zooming in reveals more labels as events spread apart horizontally.
-          const visibleLabelItems = isCompactLabels
-            ? labelItems.filter((item) => item.x >= padding.left + 4 && item.x <= padding.left + innerW - 4)
-            : labelItems;
-          const laidOutLabels = layoutLabels(visibleLabelItems);
-          const maxCompactLabelRows = Math.max(
-            1,
-            Math.floor((laneH / 2 - 26) / LABEL_ROW_HEIGHT) + 1,
-          );
-          const labels = isCompactLabels
-            ? laidOutLabels.filter((label) => label.row < maxCompactLabelRows)
-            : laidOutLabels;
+          const innerRight = padding.left + innerW;
+          let labels: ReturnType<typeof layoutLabels>;
+          if (isCompactLabels) {
+            const maxCompactLabelRows = Math.max(
+              1,
+              Math.floor((laneH / 2 - 26) / LABEL_ROW_HEIGHT) + 1,
+            );
+            const preparedItems = labelItems
+              .filter((item) => item.x >= padding.left + 4 && item.x <= innerRight - 4)
+              .map((item) => {
+                const half = labelWidth(item.text) / 2;
+                return {
+                  ...item,
+                  x: Math.min(Math.max(item.x, padding.left + half), innerRight - half),
+                };
+              });
+            labels = layoutLabels(preparedItems, { centered: true })
+              .filter((label) => label.row < maxCompactLabelRows);
+          } else {
+            labels = layoutLabels(labelItems);
+          }
           const thicknessMap = assignBarThickness(laneEvents, trackMap, effectiveRange, innerW);
 
           return (
@@ -459,9 +469,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                 const isThick = thicknessMap.get(ev.id) === "thick";
                 const rawLabelX = isPoint ? x1 : (x1 + x2) / 2;
                 const label = labels.find((l) => l.id === ev.id);
-                const labelX = isCompactLabels
-                  ? Math.min(Math.max(rawLabelX, padding.left + 66), size.w - padding.right - 66)
-                  : rawLabelX;
+                const labelX = label ? label.x : rawLabelX;
                 const trackIdx = trackMap.get(ev.id) ?? 0;
                 const ly = label ? labelY(label.row, yMid) : yMid - 20;
                 const eventY = yMid + trackIdx * 14;
