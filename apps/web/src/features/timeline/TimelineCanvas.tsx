@@ -220,12 +220,17 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
       }}
       onWheel={onWheel}
       onPointerDown={(e) => {
+        if (pinchRef.current) return;
+        if (e.pointerType === "touch" && !e.isPrimary) return;
         isTouchRef.current ||= e.pointerType === "touch";
         dragRef.current = { x: e.clientX, range: { ...effectiveRange } };
         setIsDragging(true);
         wasDraggedRef.current = false;
       }}
       onPointerMove={(e) => {
+        // Second finger during pinch-zoom must not pan the timeline
+        if (pinchRef.current) return;
+        if (e.pointerType === "touch" && !e.isPrimary) return;
         if (!dragRef.current) return;
         const dx = e.clientX - dragRef.current.x;
         if (Math.abs(dx) > 5) wasDraggedRef.current = true;
@@ -254,6 +259,10 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
           const cx = (t1.clientX + t2.clientX) / 2;
           const rect = containerRef.current?.getBoundingClientRect();
           if (!rect) return;
+          // Cancel any single-finger pan started before the second finger landed
+          dragRef.current = null;
+          setIsDragging(false);
+          wasDraggedRef.current = true;
           const innerX = cx - rect.left - padding.left;
           const ms = timeForX(innerX, effectiveRange, innerW);
           const spanMs = effectiveRange.endMs - effectiveRange.startMs;
@@ -1116,13 +1125,15 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
           );
         })()}
       </svg>
-      <ZoomControls
-        onZoomIn={handleZoomIn}
-        onZoomOut={handleZoomOut}
-        onScrollBack={handleScrollBack}
-        onScrollForward={handleScrollForward}
-        zoomInDisabled={effectiveRange.endMs - effectiveRange.startMs <= minSpanMs}
-      />
+      {!compact && (
+        <ZoomControls
+          onZoomIn={handleZoomIn}
+          onZoomOut={handleZoomOut}
+          onScrollBack={handleScrollBack}
+          onScrollForward={handleScrollForward}
+          zoomInDisabled={effectiveRange.endMs - effectiveRange.startMs <= minSpanMs}
+        />
+      )}
     </div>
   );
 }

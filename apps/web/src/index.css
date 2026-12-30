@@ -222,32 +222,6 @@ body {
   min-height: 44px;
 }
 
-/* Timeline touch controls: horizontal row bottom-left, FAB stays bottom-right */
-.mobile-app .zoom-controls {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-  left: 12px;
-  right: auto;
-  bottom: 12px;
-}
-
-.mobile-app .zoom-controls > div {
-  display: none;
-}
-
-.mobile-app .zoom-controls button {
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
-}
-
-.mobile-app .zoom-controls button:active {
-  transform: scale(0.94);
-}
-
 .mobile-event-list {
   scrollbar-width: none;
   -ms-overflow-style: none;
