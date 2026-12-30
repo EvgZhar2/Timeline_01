@@ -155,6 +155,14 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
   };
 
   const ticks = generateTicks(effectiveRange, innerW);
+  const isCompactCanvas = innerW < 520;
+  const tickLabels = isCompactCanvas
+    ? ticks.reduce<typeof ticks>((acc, t) => {
+        const last = acc[acc.length - 1];
+        if (!last || t.x - last.x >= 56) acc.push(t);
+        return acc;
+      }, [])
+    : ticks;
 
   const zoomFactor = 1.3;
 
@@ -311,7 +319,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
           ))}
         </defs>
         <rect width={size.w} height={size.h} fill="white" />
-          {ticks.map((t, i) => (
+          {tickLabels.map((t, i) => (
             <text
               key={i}
               x={padding.left + t.x}
@@ -342,7 +350,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
             };
           });
           // On narrow (mobile) canvases skip labels that would collide horizontally
-          const compactLabelItems = innerW < 520
+          const compactLabelItems = isCompactCanvas
             ? labelItems
                 .sort((a, b) => a.x - b.x)
                 .reduce<typeof labelItems>((acc, item) => {
@@ -708,16 +716,16 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                 <image
                   href={tl.iconUrl}
                   x={4}
-                  y={yMid - 40}
-                  width={80}
-                  height={80}
+                  y={yMid - (isCompactCanvas ? 24 : 40)}
+                  width={isCompactCanvas ? 48 : 80}
+                  height={isCompactCanvas ? 48 : 80}
                   preserveAspectRatio="xMidYMid meet"
                   style={{ pointerEvents: "none" }}
                 />
               ) : null}
               <text
                 x={8}
-                y={yMid + (tl.iconUrl ? 50 : 4)}
+                y={yMid + (tl.iconUrl ? (isCompactCanvas ? 34 : 50) : 4)}
                 fontSize={14}
                 fontWeight="bold"
                 fill="#0f172a"
