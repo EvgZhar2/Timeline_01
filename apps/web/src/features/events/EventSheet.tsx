@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { dependencyTypeLabel, formatDisplay, parseDisplay, toDate } from "@timeline/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Check, Download, ExternalLink, FileCheck, Link2, Loader, Plus, Save, Sparkles, Trash2, X } from "lucide-react";
 import { TooltipButton } from "@/components/TooltipButton";
 import { api } from "@/api/client";
@@ -519,6 +520,9 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
     </div>
   );
 
+  const routeLocation = useLocation();
+  const isMobile = routeLocation.pathname === "/m" || routeLocation.pathname.startsWith("/m/");
+
   return (
     <>
     <Sheet
@@ -536,9 +540,12 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
               if (mode === "create") onSaveSuccess?.(data.id);
             }}
             disabled={!valid || saveMut.isPending}
-            className="flex w-24 items-center justify-center rounded bg-blue-600 py-2 text-white disabled:opacity-50"
+            className={isMobile
+              ? "flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-sm font-semibold text-white disabled:opacity-50"
+              : "flex w-24 items-center justify-center rounded bg-blue-600 py-2 text-white disabled:opacity-50"}
           >
             <Save size={20} />
+            {isMobile && <span>Сохранить</span>}
           </TooltipButton>
           <TooltipButton
             label="Сохранить и закрыть"
@@ -547,15 +554,18 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
               onClose();
             }}
             disabled={!valid || saveMut.isPending}
-            className="flex w-32 items-center justify-center rounded bg-blue-600 py-2 text-white disabled:opacity-50"
+            className={isMobile
+              ? "flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-sm font-semibold text-white disabled:opacity-50"
+              : "flex w-32 items-center justify-center rounded bg-blue-600 py-2 text-white disabled:opacity-50"}
           >
             <FileCheck size={20} />
+            {isMobile && <span>Готово</span>}
           </TooltipButton>
           {mode === "edit" && (
             <TooltipButton
               label="Создать связанное событие"
               onClick={() => setShowCreateRelated(true)}
-              className="flex items-center gap-1 rounded border border-blue-300 px-2 py-2 text-blue-600 hover:bg-blue-50"
+              className="flex min-h-12 items-center gap-1 rounded-xl border border-blue-300 px-2 py-2 text-blue-600 hover:bg-blue-50"
             >
               <Link2 size={16} />
               <span className="text-xs">+ связанное</span>
@@ -565,7 +575,7 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
             <TooltipButton
               label="Отмена"
               onClick={handleClose}
-              className="rounded border p-2 text-slate-600 hover:bg-slate-100"
+              className="flex h-12 w-12 items-center justify-center rounded-xl border text-slate-600 hover:bg-slate-100"
             >
               <X size={20} />
             </TooltipButton>
@@ -575,7 +585,7 @@ export function EventSheet({ mode, eventId, initialDate, initialTimelineId, onCl
                 onClick={() => {
                   if (confirm("Удалить событие?")) deleteMut.mutate();
                 }}
-                className="rounded border border-red-300 p-2 text-red-600 hover:bg-red-50"
+                className="flex h-12 w-12 items-center justify-center rounded-xl border border-red-300 text-red-600 hover:bg-red-50"
               >
                 <Trash2 size={20} />
               </TooltipButton>

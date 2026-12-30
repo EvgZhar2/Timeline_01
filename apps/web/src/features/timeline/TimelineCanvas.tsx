@@ -332,17 +332,26 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
 
           const trackMap = assignEventTracks(laneEvents);
 
-          const labels = layoutLabels(
-            laneEvents.map((ev) => {
-              const sx = padding.left + xForTime(toDate(ev.startDate).getTime(), effectiveRange, innerW);
-              const ex = padding.left + xForTime(toDate(ev.endDate).getTime(), effectiveRange, innerW);
-              return {
-                id: ev.id,
-                x: ev.startDate === ev.endDate ? sx : (sx + ex) / 2,
-                text: ev.name,
-              };
-            }),
-          );
+          const labelItems = laneEvents.map((ev) => {
+            const sx = padding.left + xForTime(toDate(ev.startDate).getTime(), effectiveRange, innerW);
+            const ex = padding.left + xForTime(toDate(ev.endDate).getTime(), effectiveRange, innerW);
+            return {
+              id: ev.id,
+              x: ev.startDate === ev.endDate ? sx : (sx + ex) / 2,
+              text: ev.name,
+            };
+          });
+          // On narrow (mobile) canvases skip labels that would collide horizontally
+          const compactLabelItems = innerW < 520
+            ? labelItems
+                .sort((a, b) => a.x - b.x)
+                .reduce<typeof labelItems>((acc, item) => {
+                  const last = acc[acc.length - 1];
+                  if (!last || item.x - last.x >= 84) acc.push(item);
+                  return acc;
+                }, [])
+            : labelItems;
+          const labels = layoutLabels(compactLabelItems);
           const thicknessMap = assignBarThickness(laneEvents, trackMap, effectiveRange, innerW);
 
           return (

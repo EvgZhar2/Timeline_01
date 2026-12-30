@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { api } from "@/api/client";
 import { Check, RotateCcw, Search, X } from "lucide-react";
 import { TooltipButton } from "@/components/TooltipButton";
@@ -63,6 +64,8 @@ export function TagSearch({
   onApply,
   onReset,
 }: TagSearchProps) {
+  const routeLocation = useLocation();
+  const isMobile = routeLocation.pathname === "/m" || routeLocation.pathname.startsWith("/m/");
   const [searchQuery, setSearchQuery] = useState("");
   const [localTagIds, setLocalTagIds] = useState<number[]>(selectedTagIds);
   const [localMode, setLocalMode] = useState<"and" | "or">(mode);
@@ -126,22 +129,37 @@ export function TagSearch({
   return (
     <>
       <div
-        className="fixed inset-0 z-40 bg-black/40"
+        className={`fixed inset-0 z-40 ${isMobile ? "bg-black/50 mobile-sheet-backdrop" : "bg-black/40"}`}
         onClick={() => onOpenChange(false)}
       />
-      <div className="fixed left-1/2 top-24 z-50 w-[420px] max-w-[90vw] -translate-x-1/2 rounded-lg border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+      <div
+        role={isMobile ? "dialog" : undefined}
+        aria-modal={isMobile ? "true" : undefined}
+        aria-label={isMobile ? "Поиск по тэгам и названиям" : undefined}
+        className={
+          isMobile
+            ? "mobile-sheet-panel fixed bottom-0 left-0 right-0 z-50 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl"
+            : "fixed left-1/2 top-24 z-50 w-[420px] max-w-[90vw] -translate-x-1/2 rounded-lg border border-slate-200 bg-white shadow-xl"
+        }
+      >
+        {isMobile && (
+          <div className="flex shrink-0 justify-center pb-1 pt-2.5">
+            <span className="h-1.5 w-10 rounded-full bg-slate-300" />
+          </div>
+        )}
+        <div className={`flex shrink-0 items-center justify-between border-b border-slate-200 px-4 ${isMobile ? "pb-3 pt-1" : "py-3"}`}>
           <h2 className="text-base font-semibold">Поиск по тэгам и названиям</h2>
           <button
             type="button"
+            aria-label="Закрыть"
             onClick={() => onOpenChange(false)}
-            className="rounded p-1 text-slate-500 hover:bg-slate-100"
+            className={isMobile ? "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 active:bg-slate-200" : "rounded p-1 text-slate-500 hover:bg-slate-100"}
           >
-            <X size={16} />
+            <X size={isMobile ? 18 : 16} />
           </button>
         </div>
 
-        <div className="p-4">
+        <div className={isMobile ? "flex-1 overflow-y-auto overscroll-contain p-4" : "p-4"}>
           {localTagIds.length > 0 && (
             <div className="mb-3">
               <div className="mb-1 text-xs font-medium text-slate-500">
@@ -280,25 +298,49 @@ export function TagSearch({
             </div>
           </div>
 
-          <div className="flex items-center justify-between">
-            <TooltipButton
-              label="Применить фильтры"
-              onClick={handleApply}
-              disabled={localTagIds.length === 0 && !localTextQuery.trim()}
-              className="rounded bg-blue-600 p-2 text-white hover:bg-blue-700 disabled:opacity-50"
-            >
-              <Check size={18} />
-            </TooltipButton>
-            {(selectedTagIds.length > 0 || textSearchQuery) && (
-              <TooltipButton
-                label="Сбросить фильтры"
-                onClick={handleReset}
-                className="rounded border border-red-300 p-2 text-red-600 hover:bg-red-50"
+          {isMobile ? (
+            <div className="sticky bottom-0 -mx-4 mt-4 flex shrink-0 gap-2 border-t border-slate-200 bg-white px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3">
+              {(selectedTagIds.length > 0 || textSearchQuery) && (
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white text-sm font-semibold text-red-600 active:bg-red-50"
+                >
+                  <RotateCcw size={17} />
+                  Сбросить
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleApply}
+                disabled={localTagIds.length === 0 && !localTextQuery.trim()}
+                className="flex min-h-12 flex-[2] items-center justify-center gap-1.5 rounded-xl bg-blue-600 text-sm font-semibold text-white active:bg-blue-700 disabled:opacity-40"
               >
-                <RotateCcw size={18} />
+                <Check size={18} />
+                Применить
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between">
+              <TooltipButton
+                label="Применить фильтры"
+                onClick={handleApply}
+                disabled={localTagIds.length === 0 && !localTextQuery.trim()}
+                className="rounded bg-blue-600 p-2 text-white hover:bg-blue-700 disabled:opacity-50"
+              >
+                <Check size={18} />
               </TooltipButton>
-            )}
-          </div>
+              {(selectedTagIds.length > 0 || textSearchQuery) && (
+                <TooltipButton
+                  label="Сбросить фильтры"
+                  onClick={handleReset}
+                  className="rounded border border-red-300 p-2 text-red-600 hover:bg-red-50"
+                >
+                  <RotateCcw size={18} />
+                </TooltipButton>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </>

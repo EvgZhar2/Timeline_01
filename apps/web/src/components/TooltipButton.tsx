@@ -20,6 +20,7 @@ export function TooltipButton({
       <button
         type="button"
         disabled={disabled}
+        aria-label={label}
         className={className}
         onClick={onClick}
       >

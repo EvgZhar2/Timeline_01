@@ -61,6 +61,39 @@ export function TimelineApp() {
   const startX2Ref = useRef(0);
   const startWidth2Ref = useRef(0);
 
+  // Android hardware Back closes the topmost mobile overlay instead of leaving /m
+  const mobileOverlayOpen = isMobile && (
+    moreOpen || timelinesOpen || settingsOpen || profileOpen || searchOpen || eventSheet !== null
+  );
+  const overlayOpenRef = useRef(false);
+  overlayOpenRef.current = mobileOverlayOpen;
+  const prevOverlayRef = useRef(false);
+
+  useEffect(() => {
+    if (!isMobile) return;
+    const onPop = () => {
+      if (!overlayOpenRef.current) return;
+      setMoreOpen(false);
+      setTimelinesOpen(false);
+      setSettingsOpen(false);
+      setProfileOpen(false);
+      setSearchOpen(false);
+      setEventSheet(null);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [isMobile]);
+
+  useEffect(() => {
+    if (!isMobile) return;
+    if (mobileOverlayOpen && !prevOverlayRef.current) {
+      window.history.pushState({ ...window.history.state, mobileOverlay: true }, "");
+    } else if (!mobileOverlayOpen && prevOverlayRef.current && window.history.state?.mobileOverlay) {
+      window.history.back();
+    }
+    prevOverlayRef.current = mobileOverlayOpen;
+  }, [mobileOverlayOpen, isMobile]);
+
   const handleDividerPointerDown = useCallback((e: React.PointerEvent) => {
     e.preventDefault();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
