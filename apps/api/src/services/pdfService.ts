@@ -112,6 +112,97 @@ async function downloadAsDataUrl(url: string, signal: AbortSignal): Promise<stri
   }
 }
 
+function decodeXmlEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+function isPrivateHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  if (host === "localhost" || host === "::1" || host === "[::1]" || host.endsWith(".local")) return true;
+  if (/^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host)) return true;
+  const m = host.match(/^172\.(\d+)\./);
+  return Boolean(m && Number(m[1]) >= 16 && Number(m[1]) <= 31);
+}
+
+function sniffImageMime(buf: Buffer): string | null {
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "image/png";
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+  if (buf.length >= 6 && buf.subarray(0, 4).toString("ascii") === "GIF8") return "image/gif";
+  if (buf.length >= 12 && buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP") return "image/webp";
+  const head = buf.subarray(0, 512).toString("utf8").trimStart();
+  if (head.startsWith("<svg") || (head.startsWith("<?xml") && head.includes("<svg"))) return "image/svg+xml";
+  return null;
+}
+
+async function fetchImageAsDataUrl(url: string): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    if (isPrivateHost(parsed.hostname)) return null;
+
+    const response = await fetch(parsed.toString(), {
+      signal: controller.signal,
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+        "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+      },
+    });
+    if (!response.ok) return null;
+
+    const contentLength = response.headers.get("content-length");
+    if (contentLength && Number(contentLength) > 10 * 1024 * 1024) return null;
+
+    const contentType = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length === 0 || buffer.length > 10 * 1024 * 1024) return null;
+
+    const mime = contentType.startsWith("image/") ? contentType : (sniffImageMime(buffer) ?? guessMime(url));
+    if (!mime) return null;
+
+    return `data:${mime};base64,${buffer.toString("base64")}`;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function inlineTimelineImages(svg: string): Promise<string> {
+  const imageTagRegex = /<image\b[^>]*>/gi;
+  const tags = Array.from(new Set(svg.match(imageTagRegex) ?? []));
+  if (tags.length === 0) return svg;
+
+  const replacements = new Map<string, string>();
+  await Promise.all(
+    tags.map(async (tag) => {
+      const hrefMatch = tag.match(/\b(?:xlink:)?href="([^"]*)"/i);
+      if (!hrefMatch) {
+        replacements.set(tag, tag);
+        return;
+      }
+      const rawHref = hrefMatch[1];
+      if (/^data:/i.test(rawHref)) {
+        replacements.set(tag, tag);
+        return;
+      }
+      const dataUrl = await fetchImageAsDataUrl(decodeXmlEntities(rawHref));
+      if (!dataUrl) {
+        // Do not leave a broken external image in the PDF.
+        replacements.set(tag, "");
+        return;
+      }
+      replacements.set(tag, tag.replace(/\b(?:xlink:)?href="[^"]*"/i, `href="${dataUrl}"`));
+    }),
+  );
+
+  return svg.replace(imageTagRegex, (tag) => replacements.get(tag) ?? tag);
+}
+
 function buildHtml(
   events: EventDto[],
   timelines: TimelineDto[],
@@ -389,7 +480,8 @@ export async function generatePdf(
     clearTimeout(timer);
   }
 
-  const html = buildHtml(events, timelines, visibleTimelineIds, imageMap, timelineSvg, titleMeta);
+  const processedTimelineSvg = timelineSvg ? await inlineTimelineImages(timelineSvg) : undefined;
+  const html = buildHtml(events, timelines, visibleTimelineIds, imageMap, processedTimelineSvg, titleMeta);
 
   const browser = await puppeteer.launch({
     headless: true,

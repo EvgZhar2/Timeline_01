@@ -5,7 +5,7 @@ export interface LabelItem {
   row: number;
 }
 
-const ROW_HEIGHT = 18;
+export const LABEL_ROW_HEIGHT = 18;
 const CHAR_WIDTH = 7;
 
 export function layoutLabels(
@@ -29,5 +29,5 @@ export function layoutLabels(
 }
 
 export function labelY(row: number, baseY: number): number {
-  return baseY - 24 - row * ROW_HEIGHT;
+  return baseY - 24 - row * LABEL_ROW_HEIGHT;
 }

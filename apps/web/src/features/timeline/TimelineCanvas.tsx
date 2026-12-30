@@ -3,7 +3,7 @@ import { dependencyTypeLabel, formatCenturyYear, formatDisplay, fromStorage, toD
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/api/client";
 import { assignBarThickness, assignEventTracks } from "./eventLayout";
-import { labelY, layoutLabels } from "./labelLayout";
+import { LABEL_ROW_HEIGHT, labelY, layoutLabels } from "./labelLayout";
 import { ZoomControls } from "./ZoomControls";
 import { MarkdownView } from "@/components/MarkdownView";
 import {
@@ -390,19 +390,20 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
               text: rawName,
             };
           });
-          // On narrow (mobile) canvases skip labels that would collide horizontally
-          // and never pull labels of off-screen events onto the canvas edges.
-          const compactLabelItems = isCompactLabels
-            ? labelItems
-                .filter((item) => item.x >= padding.left + 4 && item.x <= padding.left + innerW - 4)
-                .sort((a, b) => a.x - b.x)
-                .reduce<typeof labelItems>((acc, item) => {
-                  const last = acc[acc.length - 1];
-                  if (!last || item.x - last.x >= 132) acc.push(item);
-                  return acc;
-                }, [])
+          // On narrow (mobile) canvases never pull labels of off-screen events onto the edges.
+          // Lay out all visible labels in rows and only drop those that don't fit vertically,
+          // so zooming in reveals more labels as events spread apart horizontally.
+          const visibleLabelItems = isCompactLabels
+            ? labelItems.filter((item) => item.x >= padding.left + 4 && item.x <= padding.left + innerW - 4)
             : labelItems;
-          const labels = layoutLabels(compactLabelItems);
+          const laidOutLabels = layoutLabels(visibleLabelItems);
+          const maxCompactLabelRows = Math.max(
+            1,
+            Math.floor((laneH / 2 - 26) / LABEL_ROW_HEIGHT) + 1,
+          );
+          const labels = isCompactLabels
+            ? laidOutLabels.filter((label) => label.row < maxCompactLabelRows)
+            : laidOutLabels;
           const thicknessMap = assignBarThickness(laneEvents, trackMap, effectiveRange, innerW);
 
           return (
