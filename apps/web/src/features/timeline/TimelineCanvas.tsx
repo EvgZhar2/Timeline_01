@@ -112,6 +112,16 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
     }
   }, [range, onRangeChange]);
 
+  // Scrolling/zooming closes any open event preview tooltip
+  useEffect(() => {
+    setHovered(null);
+    setActiveEventId(null);
+    tooltipOwnerRef.current = null;
+    pendingHoverRef.current = null;
+    if (hoverTimeoutRef.current) { clearTimeout(hoverTimeoutRef.current); hoverTimeoutRef.current = null; }
+    if (pendingTimeoutRef.current) { clearTimeout(pendingTimeoutRef.current); pendingTimeoutRef.current = null; }
+  }, [effectiveRange.startMs, effectiveRange.endMs]);
+
   const padding = { left: 48, right: 24, top: 48, bottom: 48 };
   const innerW = size.w - padding.left - padding.right;
   const laneCount = Math.max(visibleTimelines.length, 1);
@@ -488,6 +498,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                           fill="transparent"
                           style={{ cursor: "pointer" }}
                           onMouseEnter={(e) => {
+                            if (isTouchRef.current) return;
                             if (tooltipOwnerRef.current && (tooltipOwnerRef.current.eventId !== ev.id || tooltipOwnerRef.current.timelineId !== tl.id)) {
                               if (hoverTimeoutRef.current) {
                                 clearTimeout(hoverTimeoutRef.current);
@@ -532,17 +543,6 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                               setHovered(null);
                               tooltipOwnerRef.current = null;
                             }, 150);
-                          }}
-                          onPointerDown={(e) => {
-                            if (e.pointerType === "touch") {
-                              e.stopPropagation();
-                              if (!e.isPrimary || multiTouchRef.current || pinchRef.current) return;
-                              const rect = containerRef.current!.getBoundingClientRect();
-                              const hitX = e.clientX - rect.left;
-                              setActiveEventId(prev =>
-                                prev?.eventId === ev.id && prev?.timelineId === tl.id ? null : { eventId: ev.id, timelineId: tl.id, hitX }
-                              );
-                            }
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -593,6 +593,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                           fill="transparent"
                           style={{ cursor: "pointer" }}
                           onMouseEnter={(e) => {
+                            if (isTouchRef.current) return;
                             if (tooltipOwnerRef.current && (tooltipOwnerRef.current.eventId !== ev.id || tooltipOwnerRef.current.timelineId !== tl.id)) {
                               if (hoverTimeoutRef.current) {
                                 clearTimeout(hoverTimeoutRef.current);
@@ -637,17 +638,6 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                               setHovered(null);
                               tooltipOwnerRef.current = null;
                             }, 150);
-                          }}
-                          onPointerDown={(e) => {
-                            if (e.pointerType === "touch") {
-                              e.stopPropagation();
-                              if (!e.isPrimary || multiTouchRef.current || pinchRef.current) return;
-                              const rect = containerRef.current!.getBoundingClientRect();
-                              const hitX = e.clientX - rect.left;
-                              setActiveEventId(prev =>
-                                prev?.eventId === ev.id && prev?.timelineId === tl.id ? null : { eventId: ev.id, timelineId: tl.id, hitX }
-                              );
-                            }
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -675,6 +665,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                           fill="transparent"
                           style={{ cursor: "pointer" }}
                           onMouseEnter={(e) => {
+                            if (isTouchRef.current) return;
                             if (tooltipOwnerRef.current && (tooltipOwnerRef.current.eventId !== ev.id || tooltipOwnerRef.current.timelineId !== tl.id)) {
                               if (hoverTimeoutRef.current) {
                                 clearTimeout(hoverTimeoutRef.current);
@@ -719,17 +710,6 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                               setHovered(null);
                               tooltipOwnerRef.current = null;
                             }, 150);
-                          }}
-                          onPointerDown={(e) => {
-                            if (e.pointerType === "touch") {
-                              e.stopPropagation();
-                              if (!e.isPrimary || multiTouchRef.current || pinchRef.current) return;
-                              const rect = containerRef.current!.getBoundingClientRect();
-                              const hitX = e.clientX - rect.left;
-                              setActiveEventId(prev =>
-                                prev?.eventId === ev.id && prev?.timelineId === tl.id ? null : { eventId: ev.id, timelineId: tl.id, hitX }
-                              );
-                            }
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -836,6 +816,10 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
           if (!active) return null;
           const ev = events.find((e) => e.id === active.eventId);
           if (!ev) return null;
+          // Do not show description for events scrolled/zoomed out of the visible canvas
+          const evStartX = padding.left + xForTime(toDate(ev.startDate).getTime(), effectiveRange, innerW);
+          const evEndX = padding.left + xForTime(toDate(ev.endDate).getTime(), effectiveRange, innerW);
+          if (evEndX < padding.left || evStartX > padding.left + innerW) return null;
 
           const previewDoc = ev.documents.find((d) => d.isPrimary && d.resourceType === "image");
           const imgUrl = previewDoc?.previewUrl;
@@ -879,16 +863,16 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
           const yMid = padding.top + laneIdx * (laneH + GAP) + laneH / 2;
           const ly = yMid - 20;
 
-          const tooltipW = 345;
-          const tooltipH = 230 + (hasTags ? 21 : 0);
+          // Fit the preview popup inside the visible canvas in any orientation
+          const minX = Math.max(4, padding.left + 4);
+          const tooltipW = Math.max(160, Math.min(345, innerW - 8, size.w - minX - 8));
+          const maxX = Math.max(minX, size.w - tooltipW - 4);
+          const tooltipH = Math.max(120, Math.min(230 + (hasTags ? 21 : 0), size.h - 8));
           const workspaceMid = padding.left + innerW / 2;
-          const tooltipX = hitX < workspaceMid
-            ? Math.max(padding.left + 4, hitX + 100)
-            : Math.min(hitX - tooltipW - 100, padding.left + innerW - tooltipW - 4);
-          const tooltipY = Math.min(
-            Math.max(padding.top + 4, ly - tooltipH - 14),
-            padding.top + laneIdx * (laneH + GAP) + laneH - tooltipH - 4,
-          );
+          const preferredX = hitX < workspaceMid ? hitX + 100 : hitX - tooltipW - 100;
+          const tooltipX = Math.min(Math.max(preferredX, minX), maxX);
+          const preferredY = ly - tooltipH - 14;
+          const tooltipY = Math.min(Math.max(preferredY, 4), Math.max(4, size.h - tooltipH - 4));
 
           const lineX = tooltipX + tooltipW / 2;
           const lineY1 = tooltipY + tooltipH;
@@ -900,8 +884,11 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
             typeLabel: dependencyTypeLabel(d.dependencyType),
           }));
           const hasDeps = allDeps.length > 0;
-          const depTooltipW = Math.floor(tooltipW * 0.75);
-          const depTooltipX = tooltipX + tooltipW + 8;
+          const depTooltipW = Math.max(140, Math.min(Math.floor(tooltipW * 0.75), size.w - 8));
+          const depPreferredX = tooltipX + tooltipW + 8 + depTooltipW <= size.w - 4
+            ? tooltipX + tooltipW + 8
+            : tooltipX - depTooltipW - 8;
+          const depTooltipX = Math.min(Math.max(depPreferredX, 4), Math.max(4, size.w - depTooltipW - 4));
           const groupedDeps = allDeps.reduce<Map<string, { id: number; name: string }[]>>((acc, d) => {
             const arr = acc.get(d.typeLabel) ?? [];
             arr.push({ id: d.id, name: d.name });
@@ -924,6 +911,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
               <div
                 className="tooltip-enter"
                 onMouseEnter={() => {
+                  if (isTouchRef.current) return;
                   if (hoverTimeoutRef.current) {
                     clearTimeout(hoverTimeoutRef.current);
                     hoverTimeoutRef.current = null;
@@ -952,11 +940,13 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                   if (wasDraggedRef.current || multiTouchRef.current) return;
                   onEventClick(ev.id);
                 }}
-                onPointerDown={(e) => {
-                  if (e.pointerType === "touch" && (!e.isPrimary || multiTouchRef.current || pinchRef.current)) {
-                    e.stopPropagation();
-                  }
-                }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onPointerMove={(e) => e.stopPropagation()}
+                onPointerUp={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+                onTouchMove={(e) => e.stopPropagation()}
+                onTouchEnd={(e) => e.stopPropagation()}
+                onWheel={(e) => e.stopPropagation()}
                 style={{
                 background: "white",
                 border: "1px solid #d1d5db",
@@ -974,6 +964,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                 display: "flex",
                 flexDirection: "column",
                 gap: "6px",
+                touchAction: "pan-y",
               }}>
                 <div style={{
                   fontWeight: 600,
@@ -986,92 +977,100 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                 }}>
                   {ev.name}
                 </div>
-                <div style={{
-                  display: "flex",
-                  flexDirection: "row",
-                  gap: "8px",
-                  flex: 1,
-                  minHeight: 0,
-                }}>
-                  {imgUrl && (
-                    <img src={imgUrl} style={{
-                      width: "50px",
-                      height: "50px",
-                      objectFit: "cover",
-                      borderRadius: "8px",
-                      flexShrink: 0,
-                    }} />
-                  )}
-                  <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px" }}>
-                    <div style={{ color: "#475569", wordBreak: "break-word", fontWeight: 600, fontStyle: "italic" }}>
-                      {dateStr}
-                    </div>
-                    {notes && (
-                      <div style={{
-                        display: "-webkit-box",
-                        WebkitLineClamp: 10,
-                        WebkitBoxOrient: "vertical",
-                        overflow: "hidden",
-                      }}>
-                        <MarkdownView content={notes} compact />
-                      </div>
+                <div
+                  className="timeline-tooltip-scroll"
+                  style={{
+                    flex: 1,
+                    minHeight: 0,
+                    overflowY: "auto",
+                    overflowX: "hidden",
+                    WebkitOverflowScrolling: "touch",
+                    overscrollBehavior: "contain",
+                    touchAction: "pan-y",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "6px",
+                  }}
+                >
+                  <div style={{
+                    display: "flex",
+                    flexDirection: "row",
+                    gap: "8px",
+                  }}>
+                    {imgUrl && (
+                      <img src={imgUrl} style={{
+                        width: "50px",
+                        height: "50px",
+                        objectFit: "cover",
+                        borderRadius: "8px",
+                        flexShrink: 0,
+                      }} />
                     )}
+                    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px" }}>
+                      <div style={{ color: "#475569", wordBreak: "break-word", fontWeight: 600, fontStyle: "italic" }}>
+                        {dateStr}
+                      </div>
+                      {notes && (
+                        <div style={{ wordBreak: "break-word" }}>
+                          <MarkdownView content={notes} compact />
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div style={{
-                  flexShrink: 0,
-                  borderTop: hasTags ? "1px solid #e2e8f0" : "none",
-                  paddingTop: hasTags ? "4px" : 0,
-                  marginTop: "auto",
-                }}>
                   {hasTags && (
                     <div style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      gap: "3px",
+                      flexShrink: 0,
+                      borderTop: "1px solid #e2e8f0",
+                      paddingTop: "4px",
                     }}>
-                      {ev.tags.map((tag) => {
-                        const tagHex = tag.color.toString(16).padStart(6, "0");
-                        return (
-                          <span key={tag.id} style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "2px",
-                            borderRadius: "4px",
-                            border: "1px solid #e2e8f0",
-                            padding: tag.previewUrl ? "1px" : "1px 5px",
-                            fontSize: "9px",
-                            lineHeight: "16px",
-                            color: "#475569",
-                          }}>
-                            {tag.previewUrl ? (
-                              <img
-                                src={tag.previewUrl}
-                                alt={tag.name}
-                                title={tag.name}
-                                style={{
-                                  width: "16px",
-                                  height: "16px",
-                                  objectFit: "cover",
-                                  borderRadius: "3px",
-                                  flexShrink: 0,
-                                }}
-                              />
-                            ) : (
-                              <>
-                                <span style={{
-                                  display: "inline-block",
-                                  width: "8px",
-                                  height: "8px",
-                                  borderRadius: "50%",
-                                  backgroundColor: `#${tagHex}`,
-                                }} />
-                                <span style={{ marginLeft: "3px", fontSize: "9px" }}>{tag.name}</span>
-                              </>
-                            )}
-                          </span>
-                        );
-                      })}
+                      <div style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: "3px",
+                      }}>
+                        {ev.tags.map((tag) => {
+                          const tagHex = tag.color.toString(16).padStart(6, "0");
+                          return (
+                            <span key={tag.id} style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "2px",
+                              borderRadius: "4px",
+                              border: "1px solid #e2e8f0",
+                              padding: tag.previewUrl ? "1px" : "1px 5px",
+                              fontSize: "9px",
+                              lineHeight: "16px",
+                              color: "#475569",
+                            }}>
+                              {tag.previewUrl ? (
+                                <img
+                                  src={tag.previewUrl}
+                                  alt={tag.name}
+                                  title={tag.name}
+                                  style={{
+                                    width: "16px",
+                                    height: "16px",
+                                    objectFit: "cover",
+                                    borderRadius: "3px",
+                                    flexShrink: 0,
+                                  }}
+                                />
+                              ) : (
+                                <>
+                                  <span style={{
+                                    display: "inline-block",
+                                    width: "8px",
+                                    height: "8px",
+                                    borderRadius: "50%",
+                                    backgroundColor: `#${tagHex}`,
+                                  }} />
+                                  <span style={{ marginLeft: "3px", fontSize: "9px" }}>{tag.name}</span>
+                                </>
+                              )}
+                            </span>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1082,6 +1081,7 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                 <div
                   className="tooltip-enter"
                   onMouseEnter={() => {
+                    if (isTouchRef.current) return;
                     if (hoverTimeoutRef.current) {
                       clearTimeout(hoverTimeoutRef.current);
                       hoverTimeoutRef.current = null;
@@ -1105,6 +1105,13 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                       tooltipOwnerRef.current = null;
                     }, 150);
                   }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onPointerMove={(e) => e.stopPropagation()}
+                  onPointerUp={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onTouchMove={(e) => e.stopPropagation()}
+                  onTouchEnd={(e) => e.stopPropagation()}
+                  onWheel={(e) => e.stopPropagation()}
                   style={{
                     background: "white",
                     border: "1px solid #d1d5db",
@@ -1122,12 +1129,13 @@ export function TimelineCanvas({ tagFilterIds, tagFilterMode, textSearchQuery, t
                     display: "flex",
                     flexDirection: "column",
                     gap: "6px",
+                    touchAction: "pan-y",
                   }}
                 >
                   <div style={{ fontWeight: 600, fontSize: "16px", lineHeight: 1.3, flexShrink: 0 }}>
                     Связи
                   </div>
-                  <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "6px" }}>
+                  <div style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", touchAction: "pan-y", WebkitOverflowScrolling: "touch", display: "flex", flexDirection: "column", gap: "6px" }}>
                     {Array.from(groupedDeps.entries()).map(([typeLabel, deps]) => (
                       <div key={typeLabel}>
                         <div style={{ fontWeight: 600, fontSize: "13px", marginBottom: "2px" }}>{typeLabel}</div>
